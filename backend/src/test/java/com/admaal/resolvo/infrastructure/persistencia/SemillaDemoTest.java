@@ -44,7 +44,7 @@ class SemillaDemoTest {
         jdbc.queryForObject(
             "select count(distinct prioridad) from ticket where " + SOLO_DEMO, Integer.class);
 
-    assertThat(total).isEqualTo(6);
+    assertThat(total).isEqualTo(7); // seis de V3 y uno de V14
     assertThat(estados).isGreaterThanOrEqualTo(3);
     assertThat(prioridades).isGreaterThanOrEqualTo(3);
   }
