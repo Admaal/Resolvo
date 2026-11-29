@@ -1,19 +1,11 @@
 name: E2E
 
 # Flujos de punta a punta en el navegador (Playwright) contra la pila real: Postgres con pgvector,
-# la API (jar, sin perfil gemini: la IA responde 503) y la SPA con ng serve. Va aparte de
-# `Gate obligatorio` (enmienda de ADR-0010): tarda unos minutos y no debe frenar cada push.
+# la API (jar, sin perfil gemini: la IA responde 503) y la SPA con ng serve. Desde el
+# 2026-11-29 lo llama ci.yml y forma parte de `Gate obligatorio` (enmienda de ADR-0010).
 on:
+  workflow_call:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - "frontend/**"
-      - "backend/src/main/**"
-      - ".github/workflows/e2e.yml"
-
-concurrency:
-  group: e2e-${{ github.ref }}
-  cancel-in-progress: true
 
 permissions:
   contents: read
