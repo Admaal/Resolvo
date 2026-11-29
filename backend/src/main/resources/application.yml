@@ -94,6 +94,12 @@ resolvo:
         fuente: https://aistudio.google.com/docs/pricing
         fecha: 2026-11-26
         desde: 2027-01-01
+      # Embeddings: solo entrada. Gemini no devuelve sus tokens; se estiman (EmbebedorSpringAi).
+      - modelo: gemini-embedding-001
+        entrada-usd-por-millon: 0.15
+        salida-usd-por-millon: 0
+        fuente: https://ai.google.dev/gemini-api/docs/pricing
+        fecha: 2026-11-29
       - modelo: gemini-2.5-flash-lite
         entrada-usd-por-millon: 0.10
         salida-usd-por-millon: 0.40
