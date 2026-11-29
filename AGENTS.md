@@ -8,7 +8,7 @@ Este archivo es la fuente de verdad de la fase, de la valla y de los riesgos abi
 
 **Fases 0 a 6 hechas y desplegadas** (la 6 el 2026-11-19), con pulido posterior hasta el 2026-11-25: rediseño de la SPA, moderación de comentarios, código del ticket en la URL, sesión renovada al caducar el token, visibilidad por autor para el CLIENTE y la auditoría de portfolio. **No hay fase en curso.** Resumen por fase en [docs/fases.md](docs/fases.md); el detalle (qué se comprobó en la demo, RED, verificadores, cifras de cada gate) en [docs/bitacora.md](docs/bitacora.md).
 
-La demo corre en https://resolvo-6lc.pages.dev: SPA en Cloudflare Pages con una Pages Function que hace de proxy `/api` a la API en Render Free (Docker, Frankfurt) y Postgres con pgvector en Neon Free. Migraciones V1 a V13 aplicadas en Neon (V10 y V11 el 2026-11-26 a las 12:08 UTC; V12, reservas del presupuesto, a las 13:29, y V13, rondas del outbox, a las 13:34). Ping cada 5 minutos con GitHub Actions.
+La demo corre en https://resolvo-6lc.pages.dev: SPA en Cloudflare Pages con una Pages Function que hace de proxy `/api` a la API en Render Free (Docker, Frankfurt) y Postgres con pgvector en Neon Free. Migraciones V1 a V14 aplicadas en Neon (V10 y V11 el 2026-11-26 a las 12:08 UTC; V12, reservas del presupuesto, a las 13:29; V13, rondas del outbox, a las 13:34, y V14, ticket de la semilla con respuesta propia, el 2026-11-29 a las 09:59). En la demo el ticket de V14 es RS-10, porque RS-9 ya existía; en una base nueva es RS-7. Ping cada 5 minutos con GitHub Actions.
 
 Lo que hay que saber antes de tocar nada:
 
@@ -102,7 +102,7 @@ Solo lo que sigue vigente. La historia de cada uno, con fechas, runs y cifras, e
 **Tests y valla**
 - Desde el PR #61 los hooks resuelven la raíz por la ruta escrita (`postToolUse`) o por el `cwd` (`stop`), así que también corren en un worktree (`.cursor/hooks/raiz.ps1`, probado en `hooks.tests.ps1`, local). `gates.tests.ps1` corre en CI con pwsh sobre Linux desde el PR #69.
 - El gate rápido corre con `-Pfast` y no ejecuta los tests `full` (Spring, Docker): su RED no lo anota el gate. Desde el 2026-11-25 se anota en `.cursor/red.log` con el modo `manual`; desde el PR #61, `scripts/gates.ps1 red <ruta del test>` lo lanza y anota la línea solo si falla. Antes de esa fecha la mayoría de los RED de `full` no tienen línea o se reconstruyeron (detalle por fase en la bitácora).
-- Los tests end to end (Playwright, `frontend/e2e/`, workflow [e2e.yml](.github/workflows/e2e.yml), PR #54) cubren cuatro flujos contra la pila real y desde el PR #69 **forman parte** de `Gate obligatorio` (unos 4 min en paralelo, casi todo preparación). En local: API en :8080 y `cd frontend && npm run e2e`. El resto de flujos se comprueba a mano.
+- Los tests end to end (Playwright, `frontend/e2e/`, workflow [e2e.yml](.github/workflows/e2e.yml), PR #54) cubren cuatro flujos contra la pila real y desde el PR #69 **forman parte** de `Gate obligatorio` (unos 4 min en paralelo, casi todo preparación). Construir la API e instalar Chromium se reintentan hasta tres veces: Maven Central (429) y el espejo de apt han fallado de forma pasajera. En local: API en :8080 y `cd frontend && npm run e2e`. El resto de flujos se comprueba a mano.
 - El gate `full` tarda unos 120-160 s en frío (tests y mutación), con techo de 300 s: vigilar si los tests `full` crecen. Los tests `full` limitan Hikari a 3 conexiones.
 
 **Sin comprobar a mano** (solo tests): la demo en móvil. El resto de lo pendiente se comprobó el 2026-11-26 (detalle en la bitácora).
