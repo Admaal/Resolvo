@@ -53,6 +53,28 @@ class LlamadorGeminiTest {
   }
 
   @Test
+  void anotaElModeloQueContestoSegunLaRespuestaYNoElAlias() {
+    when(chat.call(any(Prompt.class)))
+        .thenReturn(
+            new ChatResponse(
+                List.of(new Generation(new AssistantMessage("hola"))),
+                ChatResponseMetadata.builder()
+                    .model("gemini-3.5-flash-lite")
+                    .usage(new DefaultUsage(1, 1))
+                    .build()));
+    LlamadorGemini llamador = llamador("gemini-flash-lite-latest");
+    List<LlamadorGemini.Observacion> vistas = new java.util.ArrayList<>();
+    llamador.observarLlamadas(vistas::add);
+
+    LlamadorGemini.Respuesta respuesta = llamador.llamar("di hola");
+
+    assertThat(respuesta.modelo()).isEqualTo("gemini-3.5-flash-lite");
+    assertThat(vistas).singleElement().extracting(LlamadorGemini.Observacion::modelo).isEqualTo("gemini-3.5-flash-lite");
+    // El orden de respaldo sigue hablando del modelo pedido.
+    assertThat(llamador.modelo()).isEqualTo("gemini-flash-lite-latest");
+  }
+
+  @Test
   void sinMetadatosDeUsoLosTokensSonCero() {
     when(chat.call(any(Prompt.class)))
         .thenReturn(new ChatResponse(List.of(new Generation(new AssistantMessage("hola")))));
