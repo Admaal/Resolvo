@@ -17,4 +17,7 @@ public record LlamadaIa(
     int tokensSalida,
     long milisegundos,
     boolean exito,
-    Instant ocurridaEn) {}
+    Instant ocurridaEn) {
+
+  public static final String EMBEBER = "embeber";
+}
