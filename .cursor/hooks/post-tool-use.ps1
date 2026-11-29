@@ -26,7 +26,7 @@ function Get-RelativePath([string]$candidate, [string]$root) {
       $candidate = ([Uri]$candidate).LocalPath
     }
     $full = [System.IO.Path]::GetFullPath($candidate)
-    $prefix = "$root\"
+    $prefix = $root.TrimEnd("\", "/") + [System.IO.Path]::DirectorySeparatorChar
     if ($full.StartsWith($prefix, [System.StringComparison]::OrdinalIgnoreCase)) {
       return $full.Substring($prefix.Length).Replace("\", "/")
     }
