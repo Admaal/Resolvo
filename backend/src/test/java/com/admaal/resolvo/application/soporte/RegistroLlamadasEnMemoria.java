@@ -36,6 +36,7 @@ public final class RegistroLlamadasEnMemoria implements RegistroLlamadas {
     for (LlamadaIa llamada : deLaOrganizacion) {
       tokens += llamada.tokensEntrada() + llamada.tokensSalida();
     }
-    return new Consumo(deLaOrganizacion.size(), tokens);
+    long alModelo = deLaOrganizacion.stream().filter(l -> !LlamadaIa.EMBEBER.equals(l.operacion())).count();
+    return new Consumo((int) alModelo, tokens);
   }
 }
