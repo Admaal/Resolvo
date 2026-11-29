@@ -42,8 +42,10 @@ public class ConfiguracionGemini {
   @Bean
   Embebedor embebedor(
       EmbeddingModel modelo,
-      @Value("${spring.ai.google.genai.embedding.text.options.model}") String nombre) {
-    return new EmbebedorSpringAi(modelo, nombre);
+      @Value("${spring.ai.google.genai.embedding.text.options.model}") String nombre,
+      RegistroLlamadas registro,
+      Reloj reloj) {
+    return new EmbebedorSpringAi(modelo, nombre, registro, reloj);
   }
 
   /** Un solo llamador: el sondeo de modelos al arrancar sirve al redactor y al clasificador. */

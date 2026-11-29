@@ -73,6 +73,15 @@ class SugerirRespuestaTest {
   }
 
   @Test
+  void elEmbeddingDeLaConsultaVaConLaOrganizacionDelTicket() {
+    base.sembrar(acme, UUID.randomUUID(), "A", "texto");
+
+    sugerir();
+
+    assertThat(embebedor.organizaciones()).containsExactly(acme);
+  }
+
+  @Test
   void usaAsuntoYCuerpoDelTicketComoConsulta() {
     base.sembrar(acme, UUID.randomUUID(), "A", "texto");
 

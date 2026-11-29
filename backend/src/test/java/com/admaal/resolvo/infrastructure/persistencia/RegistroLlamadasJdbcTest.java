@@ -103,6 +103,15 @@ class RegistroLlamadasJdbcTest {
   }
 
   @Test
+  void losEmbeddingsSumanTokensPeroNoCuentanComoLlamadas() {
+    registro.registrar(llamada(ACME, "sugerir", 100, true, T0));
+    registro.registrar(llamada(ACME, LlamadaIa.EMBEBER, 40, true, T0.plusSeconds(1)));
+
+    // 100+3 de la propuesta y 40+3 del embedding; una sola llamada al modelo de lenguaje.
+    assertThat(registro.consumoDe(ACME, T0, T0.plusSeconds(60))).isEqualTo(new Consumo(1, 146));
+  }
+
+  @Test
   void sinLlamadasElConsumoEsCero() {
     assertThat(registro.consumoDe(ACME, T0, T0.plusSeconds(60))).isEqualTo(new Consumo(0, 0));
   }
