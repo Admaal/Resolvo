@@ -136,3 +136,4 @@
 2026-11-26T14:51:14 red 54b1ec9d5dfae9a95b8f770cb15f8cdf75a6c030 RED backend/src/test/java/com/admaal/resolvo/evals/CasosDeEvalTest.java exit=1
 2026-11-26T15:56:42 fast e8fe2438fbeb1b9c785639723ec3cf33ebc925aa RED frontend/src/app/features/metricas/metricas.page.spec.ts exit=1
 2026-11-26T15:59:41 fast e8fe2438fbeb1b9c785639723ec3cf33ebc925aa RED frontend/src/app/features/metricas/metricas.page.spec.ts exit=1
+2026-11-29T10:40:54 fast f7e49dde313e3e2afccde7e71e7430468c04beab RED frontend/src/app/core/recarga-chunks.spec.ts exit=1
