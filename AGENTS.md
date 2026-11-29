@@ -27,7 +27,7 @@ Lo que hay que saber antes de tocar nada:
 - Adapters: `backend/src/main/java/com/admaal/resolvo/infrastructure/` (JPA, JDBC y pgvector, Flyway, JWT, HTTP y `ai/` con Spring AI).
 - Lint de pureza: ArchUnit, en `backend/src/test/java/com/admaal/resolvo/architecture/`.
 - Frontend: Angular 22.2.5 standalone con controles nativos y estilos propios (sin Angular Material ni CDK desde el 2026-11-26) y Vitest, en `frontend/`. El access token vive en un campo de `AuthService`. El panel de sugerencias (`features/tickets/sugerencia-panel.ts`) solo se pinta a AGENTE y ADMIN. La página `/metricas` (`features/metricas/`) es solo de ADMIN (`soloAdmin`) y pinta `GET /api/metricas/ia` por rango.
-- Guía web: el repo declara el plugin `modern-web-guidance@googlechrome` (skills de Chrome para agentes; `.claude/settings.json`). This project's Baseline target is Baseline Widely available. Antes de tocar CSS, HTML o formularios del frontend, consultar `npx modern-web-guidance@latest search "<tema>"` y `retrieve <id>`; `legacy-scan frontend/src` busca patrones antiguos. Lo visual lo decide [docs/design.md](docs/design.md); los tokens viven en `frontend/src/styles/` (`tokens.css`, `semantic.css`, `themes.css`).
+- Guía web: el repo declara el plugin `modern-web-guidance@googlechrome` (skills de Chrome para agentes, en la configuración local de Claude Code). This project's Baseline target is Baseline Widely available. Antes de tocar CSS, HTML o formularios del frontend, consultar `npx modern-web-guidance@latest search "<tema>"` y `retrieve <id>`; `legacy-scan frontend/src` busca patrones antiguos. Lo visual lo decide [docs/design.md](docs/design.md); los tokens viven en `frontend/src/styles/` (`tokens.css`, `semantic.css`, `themes.css`).
 
 ## Principios no negociables
 
@@ -41,16 +41,16 @@ Cada principio tiene una comprobación mecánica. Un principio sin comprobación
 ## Valla
 
 1. **Pureza de dominio:** ArchUnit en los dos tests de arriba. Falla en el gate, no en la review.
-2. **TDD:** un test en rojo del caso de uso antes de implementarlo. `gates.ps1 fast` anota la línea `RED` en `.cursor/red.log` (versionado, `merge=union`). `gate-timings.log` sigue ignorado.
+2. **TDD:** un test en rojo del caso de uso antes de implementarlo. `gates.ps1 fast` anota la línea `RED` en `.cursor/red.log`. Desde el 2026-11-29 ese fichero es local, como `gate-timings.log`: la evidencia del RED de cada PR va en su descripción y en la bitácora.
 3. **Mutation testing** solo de `domain` y `application`, umbral 80 %, `failWhenNoMutations` activo. Comando: `backend\gradlew.bat -p backend pitest`. El gate `mutation` solo corre si el diff toca esas rutas.
-4. **Hooks** (PowerShell, `$ErrorActionPreference = "Continue"`):
+4. **Hooks** (PowerShell, `$ErrorActionPreference = "Continue"`). Desde el 2026-11-29 `.cursor/`, `.claude/` y `CLAUDE.md` no se versionan y se borraron del historial: los hooks, sus tests y el subagente verificador viven en la máquina de trabajo. Lo que sigue describe esa configuración local.
    - Los hooks existen en dos formatos, `.cursor/hooks.json` y `.claude/settings.json`, y llaman a los mismos scripts de `.cursor/hooks/` (`-Cliente claude` para Claude Code).
    - `postToolUse` (matcher `Write`): `scripts/gates.ps1 fast <ruta>`, que elige los tests por la ruta escrita. Techo del hook: 30 s.
    - `stop`: no hace nada si no hay cambios. Si los hay, `scripts/gates.ps1 full` con candado para no solapar dos gauntlets. Techo: 300 s. `loop_limit`: 3.
    - `beforeShellExecution`: `guard-shell.ps1` bloquea `git reset --hard`, `git checkout -- <ruta>`, `git clean -fd`, `rm -rf` y `Remove-Item -Recurse` dentro del repo, y el push directo a `main` cuando exista `.cursor/proteger-main`.
    - `scripts/gates.ps1` toma un candado propio para que dos escrituras seguidas no peleen por `build/test-results`.
    - Duración de cada gate en `.cursor/hooks/gate-timings.log`.
-5. **CI** ([.github/workflows/ci.yml](.github/workflows/ci.yml)): llama a `scripts/gates.ps1 ci`, con caché de Gradle, y en paralelo corre Vitest (`ng test`), los tests de hooks y gates en pwsh sobre Linux y el E2E ([e2e.yml](.github/workflows/e2e.yml), reutilizable). El job agregador bloqueante `Gate obligatorio` exige los cuatro desde el PR #69 (enmienda de ADR-0010). Misma fuente de comandos que los hooks.
+5. **CI** ([.github/workflows/ci.yml](.github/workflows/ci.yml)): llama a `scripts/gates.ps1 ci`, con caché de Gradle, y en paralelo corre Vitest (`ng test`), los tests de `gates.ps1` en pwsh sobre Linux y el E2E ([e2e.yml](.github/workflows/e2e.yml), reutilizable). El job agregador bloqueante `Gate obligatorio` exige los cuatro desde el PR #69 (enmienda de ADR-0010). Misma fuente de comandos que los hooks.
 6. **Rama `main`:** el repo es público (`github.com/Admaal/Resolvo`) y tiene un ruleset activo desde el 2026-11-15 (Settings, Rules, `main`): exige el check `Gate obligatorio` y prohíbe force push y borrado. Sin lista de bypass: los cambios llegan por rama y PR, y un push directo a `main` se rechaza. Si el repo pasara a privado con cuenta gratuita, se usaría el fichero `.cursor/proteger-main`.
 
 ### Presupuestos de feedback
@@ -100,7 +100,7 @@ Solo lo que sigue vigente. La historia de cada uno, con fechas, runs y cifras, e
 - Presupuesto y datos personales (ADR-0013): desde el PR #67 los embeddings se anotan en `llamada_ia` (`embeber`, tokens estimados a 4 caracteres por token) y suman tokens, no llamadas; el indexado suma pero no se frena. `fragmento.texto` se guarda enmascarado. El enmascarado tapa como teléfono cualquier número de 9 cifras que empiece por 6 a 9.
 
 **Tests y valla**
-- Desde el PR #61 los hooks resuelven la raíz por la ruta escrita (`postToolUse`) o por el `cwd` (`stop`), así que también corren en un worktree (`.cursor/hooks/raiz.ps1`, probado en `hooks.tests.ps1`). Desde el PR #69 esos tests y `gates.tests.ps1` corren en CI con pwsh sobre Linux.
+- Desde el PR #61 los hooks resuelven la raíz por la ruta escrita (`postToolUse`) o por el `cwd` (`stop`), así que también corren en un worktree (`.cursor/hooks/raiz.ps1`, probado en `hooks.tests.ps1`, local). `gates.tests.ps1` corre en CI con pwsh sobre Linux desde el PR #69.
 - El gate rápido corre con `-Pfast` y no ejecuta los tests `full` (Spring, Docker): su RED no lo anota el gate. Desde el 2026-11-25 se anota en `.cursor/red.log` con el modo `manual`; desde el PR #61, `scripts/gates.ps1 red <ruta del test>` lo lanza y anota la línea solo si falla. Antes de esa fecha la mayoría de los RED de `full` no tienen línea o se reconstruyeron (detalle por fase en la bitácora).
 - Los tests end to end (Playwright, `frontend/e2e/`, workflow [e2e.yml](.github/workflows/e2e.yml), PR #54) cubren cuatro flujos contra la pila real y desde el PR #69 **forman parte** de `Gate obligatorio` (unos 4 min en paralelo, casi todo preparación). En local: API en :8080 y `cd frontend && npm run e2e`. El resto de flujos se comprueba a mano.
 - El gate `full` tarda unos 120-160 s en frío (tests y mutación), con techo de 300 s: vigilar si los tests `full` crecen. Los tests `full` limitan Hikari a 3 conexiones.
