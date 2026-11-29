@@ -4,6 +4,7 @@ $ErrorActionPreference = "Stop"
 $script:failed = 0
 $tempRoot = [System.IO.Path]::GetTempPath()
 $shell = if ($PSVersionTable.PSEdition -eq "Desktop") { "powershell" } else { "pwsh" }
+$onWindows = ($PSVersionTable.PSEdition -eq "Desktop") -or [bool]$IsWindows
 
 function New-RepoFalso([int]$codigo = 0) {
   $repo = Join-Path $tempRoot ("hooks-" + [guid]::NewGuid().ToString("n"))
@@ -35,13 +36,16 @@ function Invoke-Case([string]$name, [scriptblock]$body, [int]$codigo = 0) {
     Write-Output "FAIL $name - $($_.Exception.Message)"
     $script:failed++
   } finally {
-    if ($repo -and (Test-Path $repo)) { cmd /c "rmdir /s /q `"$repo`"" | Out-Null }
+    if ($repo -and (Test-Path $repo)) {
+      if ($onWindows) { cmd /c "rmdir /s /q `"$repo`"" | Out-Null }
+      else { Remove-Item -LiteralPath $repo -Recurse -Force -ErrorAction SilentlyContinue }
+    }
   }
 }
 
 Invoke-Case "Test-PostToolUseCorreLosGatesDelRepoDelFicheroEscrito" {
   param($repo)
-  $fichero = Join-Path $repo "backend\src\main\java\X.java"
+  $fichero = Join-Path $repo "backend/src/main/java/X.java"
   $payload = @{ tool_input = @{ file_path = $fichero } } | ConvertTo-Json -Compress
   $salida = Invoke-Hook "post-tool-use.ps1" $payload
   if ($salida -notmatch 'STUB fast backend/src/main/java/X\.java') { throw "no corrio los gates del repo del fichero. Salida: $salida" }

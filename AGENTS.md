@@ -50,7 +50,7 @@ Cada principio tiene una comprobación mecánica. Un principio sin comprobación
    - `beforeShellExecution`: `guard-shell.ps1` bloquea `git reset --hard`, `git checkout -- <ruta>`, `git clean -fd`, `rm -rf` y `Remove-Item -Recurse` dentro del repo, y el push directo a `main` cuando exista `.cursor/proteger-main`.
    - `scripts/gates.ps1` toma un candado propio para que dos escrituras seguidas no peleen por `build/test-results`.
    - Duración de cada gate en `.cursor/hooks/gate-timings.log`.
-5. **CI** ([.github/workflows/ci.yml](.github/workflows/ci.yml)): llama a `scripts/gates.ps1 full`, con caché de Gradle y el job agregador bloqueante `Gate obligatorio`. Misma fuente de comandos que los hooks.
+5. **CI** ([.github/workflows/ci.yml](.github/workflows/ci.yml)): llama a `scripts/gates.ps1 ci`, con caché de Gradle, y en paralelo corre Vitest (`ng test`), los tests de hooks y gates en pwsh sobre Linux y el E2E ([e2e.yml](.github/workflows/e2e.yml), reutilizable). El job agregador bloqueante `Gate obligatorio` exige los cuatro desde el PR #69 (enmienda de ADR-0010). Misma fuente de comandos que los hooks.
 6. **Rama `main`:** el repo es público (`github.com/Admaal/Resolvo`) y tiene un ruleset activo desde el 2026-11-15 (Settings, Rules, `main`): exige el check `Gate obligatorio` y prohíbe force push y borrado. Sin lista de bypass: los cambios llegan por rama y PR, y un push directo a `main` se rechaza. Si el repo pasara a privado con cuenta gratuita, se usaría el fichero `.cursor/proteger-main`.
 
 ### Presupuestos de feedback
@@ -100,9 +100,9 @@ Solo lo que sigue vigente. La historia de cada uno, con fechas, runs y cifras, e
 - Limitaciones del ADR-0013 sin cubrir: el embedding de la consulta de «sugerir» corre dentro de la reserva, pero sus tokens no se cuentan, y la indexación por eventos no gasta presupuesto. Desde el PR #59 el cerrojo es por organización y el enmascarado tapa DNI y NIE con guion o espacio, teléfonos con puntos o prefijo 0034 e IBAN en minúsculas. `fragmento.texto` guarda los datos personales sin enmascarar (solo se enmascaran al enviar).
 
 **Tests y valla**
-- Desde el PR #61 los hooks resuelven la raíz por la ruta escrita (`postToolUse`) o por el `cwd` (`stop`), así que también corren en un worktree (`.cursor/hooks/raiz.ps1`, probado en `hooks.tests.ps1`). Ni esos tests ni `gates.tests.ps1` corren en CI.
+- Desde el PR #61 los hooks resuelven la raíz por la ruta escrita (`postToolUse`) o por el `cwd` (`stop`), así que también corren en un worktree (`.cursor/hooks/raiz.ps1`, probado en `hooks.tests.ps1`). Desde el PR #69 esos tests y `gates.tests.ps1` corren en CI con pwsh sobre Linux.
 - El gate rápido corre con `-Pfast` y no ejecuta los tests `full` (Spring, Docker): su RED no lo anota el gate. Desde el 2026-11-25 se anota en `.cursor/red.log` con el modo `manual`; desde el PR #61, `scripts/gates.ps1 red <ruta del test>` lo lanza y anota la línea solo si falla. Antes de esa fecha la mayoría de los RED de `full` no tienen línea o se reconstruyeron (detalle por fase en la bitácora).
-- Los tests end to end (Playwright, `frontend/e2e/`, workflow [e2e.yml](.github/workflows/e2e.yml), PR #54) cubren cuatro flujos contra la pila real y **no forman parte** de `Gate obligatorio` (unos 2,5 min, casi todo preparación). En local: API en :8080 y `cd frontend && npm run e2e`. El resto de flujos se comprueba a mano.
+- Los tests end to end (Playwright, `frontend/e2e/`, workflow [e2e.yml](.github/workflows/e2e.yml), PR #54) cubren cuatro flujos contra la pila real y desde el PR #69 **forman parte** de `Gate obligatorio` (unos 4 min en paralelo, casi todo preparación). En local: API en :8080 y `cd frontend && npm run e2e`. El resto de flujos se comprueba a mano.
 - El gate `full` tarda unos 120-160 s en frío (tests y mutación), con techo de 300 s: vigilar si los tests `full` crecen. Los tests `full` limitan Hikari a 3 conexiones.
 
 **Sin comprobar a mano** (solo tests): la demo en móvil. El resto de lo pendiente se comprobó el 2026-11-26 (detalle en la bitácora).
