@@ -74,7 +74,7 @@ public class RegistroLlamadasJdbc implements RegistroLlamadas {
   public Consumo consumoDe(OrganizacionId organizacionId, Instant desde, Instant hasta) {
     return jdbc.queryForObject(
         """
-        select count(*) as llamadas,
+        select count(*) filter (where operacion <> 'embeber') as llamadas,
                coalesce(sum(tokens_entrada + tokens_salida), 0) as tokens
         from llamada_ia
         where organizacion_id = ? and ocurrida_en >= ? and ocurrida_en < ?

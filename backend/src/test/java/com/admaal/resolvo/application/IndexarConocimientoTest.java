@@ -62,6 +62,29 @@ class IndexarConocimientoTest {
   }
 
   @Test
+  void losFragmentosSeGuardanConLosDatosPersonalesTapados() {
+    Articulo articulo =
+        new Articulo(UUID.randomUUID(), acme, "Contacto", "Escribe a ana@cliente.example o llama al 612 345 678.");
+
+    indexar.articulo(articulo);
+
+    assertThat(base.fragmentosDe(articulo.id()))
+        .singleElement()
+        .satisfies(
+            f -> {
+              assertThat(f.texto()).contains("[EMAIL]", "[TELEFONO]");
+              assertThat(f.texto()).doesNotContain("ana@cliente.example", "612 345 678");
+            });
+  }
+
+  @Test
+  void cadaEmbeddingVaConLaOrganizacionDeLaFuente() {
+    indexar.articulo(new Articulo(UUID.randomUUID(), acme, "Guia", "palabra ".repeat(400)));
+
+    assertThat(embebedor.organizaciones()).hasSize(embebedor.llamadas()).containsOnly(acme);
+  }
+
+  @Test
   void reindexarDosVecesNoDuplica() {
     Articulo articulo = new Articulo(UUID.randomUUID(), acme, "Guia", "Contenido");
 
