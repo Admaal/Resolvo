@@ -1,6 +1,7 @@
 package com.admaal.resolvo.application;
 
 import com.admaal.resolvo.domain.Articulo;
+import com.admaal.resolvo.domain.EnmascaradorPii;
 import com.admaal.resolvo.domain.EstadoTicket;
 import com.admaal.resolvo.domain.Fragmento;
 import com.admaal.resolvo.domain.FragmentoId;
@@ -62,8 +63,12 @@ public final class IndexarConocimiento {
       FuenteConocimiento fuente,
       UUID fuenteId,
       OrganizacionId organizacionId,
-      String titulo,
-      String texto) {
+      String tituloOriginal,
+      String textoOriginal) {
+    // Los fragmentos guardan el texto ya enmascarado: lo que se cita y se envia no lleva datos
+    // personales. El hash es del texto enmascarado, asi que lo indexado antes se reemplaza solo.
+    String titulo = EnmascaradorPii.enmascarar(tituloOriginal);
+    String texto = EnmascaradorPii.enmascarar(textoOriginal);
     String hashFuente = Fragmento.hashDe(texto);
     String modelo = embebedor.modelo();
     if (base.estaIndexada(organizacionId, fuente, fuenteId, hashFuente, modelo)) {
@@ -73,7 +78,7 @@ public final class IndexarConocimiento {
     for (String trozo : Troceador.trocear(texto)) {
       Fragmento fragmento =
           new Fragmento(FragmentoId.nuevo(), organizacionId, fuente, fuenteId, titulo, trozo);
-      fragmentos.add(new FragmentoIndexado(fragmento, embebedor.embeber(trozo)));
+      fragmentos.add(new FragmentoIndexado(fragmento, embebedor.embeber(organizacionId, trozo)));
     }
     base.reemplazar(organizacionId, fuente, fuenteId, hashFuente, modelo, fragmentos);
   }
