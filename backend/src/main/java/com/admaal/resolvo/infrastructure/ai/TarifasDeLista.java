@@ -65,10 +65,29 @@ public class TarifasDeLista implements Tarifas {
     porModelo.values().forEach(lista -> lista.sort(Comparator.comparing(Vigente::desde)));
   }
 
+  /**
+   * La tarifa del modelo ese dia. Un nombre con version (gemini-3.6-flash-001, o lo que diga la
+   * respuesta de Gemini) paga la de su modelo: la entrada mas larga que sea su prefijo seguido de
+   * un guion, para que gemini-3.6-flash-lite-x no pague como gemini-3.6-flash.
+   */
   @Override
   public Optional<Tarifa> de(String modelo, LocalDate dia) {
+    if (modelo == null) {
+      return Optional.empty();
+    }
+    String clave = porModelo.containsKey(modelo) ? modelo : null;
+    if (clave == null) {
+      for (String conocido : porModelo.keySet()) {
+        if (modelo.startsWith(conocido + "-") && (clave == null || conocido.length() > clave.length())) {
+          clave = conocido;
+        }
+      }
+    }
+    if (clave == null) {
+      return Optional.empty();
+    }
     Tarifa elegida = null;
-    for (Vigente vigente : porModelo.getOrDefault(modelo, List.of())) {
+    for (Vigente vigente : porModelo.get(clave)) {
       if (!vigente.desde().isAfter(dia)) {
         elegida = vigente.tarifa();
       }

@@ -29,6 +29,37 @@ class TarifasDeListaTest {
   }
 
   @Test
+  void unaVersionConSufijoPagaLaTarifaDeSuModeloSinConfundirFlashConFlashLite() throws IOException {
+    TarifasDeLista tarifas =
+        new TarifasDeLista(
+            binderDe(
+                """
+                resolvo.ia.tarifas:
+                  - {modelo: gemini-3.6-flash, entrada-usd-por-millon: 1.50, salida-usd-por-millon: 7.50, fuente: f, fecha: 2026-11-29}
+                  - {modelo: gemini-3.6-flash-lite, entrada-usd-por-millon: 0.10, salida-usd-por-millon: 0.40, fuente: f, fecha: 2026-11-29}
+                """));
+
+    assertThat(tarifas.de("gemini-3.6-flash-001", HOY)).hasValueSatisfying(t -> assertThat(t.usdPorMillonEntrada()).isEqualByComparingTo("1.50"));
+    assertThat(tarifas.de("gemini-3.6-flash-lite-preview-11-2026", HOY)).hasValueSatisfying(t -> assertThat(t.usdPorMillonEntrada()).isEqualByComparingTo("0.10"));
+    assertThat(tarifas.de("gemini-3.6-flashy", HOY)).isEmpty();
+    assertThat(tarifas.de("otro-gemini-3.6-flash", HOY)).isEmpty();
+  }
+
+  @Test
+  void elModeloDeEmbeddingsTieneTarifaDeEntrada() throws IOException {
+    MutablePropertySources fuentes = new MutablePropertySources();
+    new YamlPropertySourceLoader()
+        .load("application", new ClassPathResource("application.yml"))
+        .forEach(fuentes::addLast);
+    fuentes.addLast(new MapPropertySource("vacio", java.util.Map.of()));
+
+    TarifasDeLista tarifas = new TarifasDeLista(new Binder(ConfigurationPropertySources.from(fuentes)));
+
+    assertThat(tarifas.de("gemini-embedding-001", HOY))
+        .hasValueSatisfying(t -> assertThat(t.usdPorMillonEntrada()).isEqualByComparingTo("0.15"));
+  }
+
+  @Test
   void lasTarifasDelApplicationYmlCitanFuenteYFechaYTienenPreciosValidos() throws IOException {
     MutablePropertySources fuentes = new MutablePropertySources();
     new YamlPropertySourceLoader()
@@ -45,7 +76,12 @@ class TarifasDeListaTest {
               assertThat(entrada.fuente()).startsWith("https://");
               assertThat(entrada.fecha()).isNotNull();
               assertThat(entrada.entradaUsdPorMillon()).isPositive();
-              assertThat(entrada.salidaUsdPorMillon()).isPositive();
+              // Un modelo de embeddings no genera salida: su precio de salida es 0; el resto paga salida.
+              if (entrada.modelo().contains("-embedding-")) {
+                assertThat(entrada.salidaUsdPorMillon()).isZero();
+              } else {
+                assertThat(entrada.salidaUsdPorMillon()).isPositive();
+              }
               LocalDate vigente = entrada.desde() == null ? HOY : entrada.desde();
               assertThat(tarifas.de(entrada.modelo(), vigente)).isPresent();
             });
