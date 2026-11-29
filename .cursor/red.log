@@ -137,3 +137,13 @@
 2026-11-26T15:56:42 fast e8fe2438fbeb1b9c785639723ec3cf33ebc925aa RED frontend/src/app/features/metricas/metricas.page.spec.ts exit=1
 2026-11-26T15:59:41 fast e8fe2438fbeb1b9c785639723ec3cf33ebc925aa RED frontend/src/app/features/metricas/metricas.page.spec.ts exit=1
 2026-11-29T09:45:08 manual 27cf191b72120ab0f115f7c888d5e359ddd1427a RED .cursor/hooks/hooks.tests.ps1 exit=1
+2026-11-29T10:40:54 fast f7e49dde313e3e2afccde7e71e7430468c04beab RED frontend/src/app/core/recarga-chunks.spec.ts exit=1
+2026-11-29T10:30:11 red f7e49dde313e3e2afccde7e71e7430468c04beab RED backend/src/test/java/com/admaal/resolvo/application/IndexarConocimientoTest.java exit=1
+2026-11-29T10:30:13 red f7e49dde313e3e2afccde7e71e7430468c04beab RED backend/src/test/java/com/admaal/resolvo/application/SugerirRespuestaTest.java exit=1
+2026-11-29T10:30:16 red f7e49dde313e3e2afccde7e71e7430468c04beab RED backend/src/test/java/com/admaal/resolvo/infrastructure/ai/EmbebedorSpringAiTest.java exit=1
+2026-11-29T10:30:20 red f7e49dde313e3e2afccde7e71e7430468c04beab RED backend/src/test/java/com/admaal/resolvo/infrastructure/ai/LlamadorGeminiTest.java exit=1
+2026-11-29T10:30:22 red f7e49dde313e3e2afccde7e71e7430468c04beab RED backend/src/test/java/com/admaal/resolvo/infrastructure/ai/TarifasDeListaTest.java exit=1
+2026-11-29T10:30:44 red f7e49dde313e3e2afccde7e71e7430468c04beab RED backend/src/test/java/com/admaal/resolvo/infrastructure/persistencia/RegistroLlamadasJdbcTest.java exit=1
+2026-11-29T10:38:20 fast f7e49dde313e3e2afccde7e71e7430468c04beab RED frontend/src/app/features/metricas/metricas.page.spec.ts exit=1
+2026-11-29T10:20:48 red f7e49dde313e3e2afccde7e71e7430468c04beab RED backend/src/test/java/com/admaal/resolvo/evals/CasosDeEvalTest.java exit=1
+2026-11-29T10:21:29 red f7e49dde313e3e2afccde7e71e7430468c04beab RED backend/src/test/java/com/admaal/resolvo/infrastructure/persistencia/MigracionesTest.java exit=1

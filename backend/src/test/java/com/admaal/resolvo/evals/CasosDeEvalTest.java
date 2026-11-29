@@ -93,8 +93,25 @@ class CasosDeEvalTest {
     assertThat(conTicket).hasSizeGreaterThanOrEqualTo(4);
     assertThat(conTicket).allSatisfy(caso -> assertThat(caso.articulo()).isNull());
     assertThat(conTicket.stream().map(CasoRag::ticket).distinct())
-        .allSatisfy(codigo -> assertThat(semilla).contains("'" + codigo + "'"))
-        .containsExactlyInAnyOrder("RS-4", "RS-5");
+        .containsExactlyInAnyOrder("RS-4", "RS-5", "RS-7");
+    assertThat(semilla).contains("'RS-4'", "'RS-5'");
+  }
+
+  @Test
+  void hayCasosCuyaRespuestaSoloEstaEnUnTicketResuelto() throws IOException {
+    String semilla =
+        new String(
+            new ClassPathResource("db/migration/V14__semilla_ticket_y_exportar.sql")
+                .getInputStream()
+                .readAllBytes(),
+            StandardCharsets.UTF_8);
+    List<CasoRag> soloTicket =
+        rag.stream().filter(caso -> caso.ticket() != null && caso.tambien() == null).toList();
+
+    assertThat(soloTicket).hasSizeGreaterThanOrEqualTo(2);
+    assertThat(soloTicket).extracting(CasoRag::ticket).containsOnly("RS-7");
+    // El codigo lo da la secuencia: en una base nueva, tras los seis de V3, sale RS-7.
+    assertThat(semilla).contains("44444444-4444-4444-4444-444444444447");
   }
 
   @Test
@@ -108,7 +125,7 @@ class CasosDeEvalTest {
             "RS-4", "Cambiar los datos de facturacion",
             "RS-5", "Notificaciones por correo duplicadas");
 
-    assertThat(rag.stream().filter(caso -> caso.ticket() != null))
+    assertThat(rag.stream().filter(caso -> caso.ticket() != null && equivalente.containsKey(caso.ticket())))
         .allSatisfy(
             caso -> {
               assertThat(caso.tambien()).as(caso.id()).isEqualTo(equivalente.get(caso.ticket()));

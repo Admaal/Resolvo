@@ -34,4 +34,37 @@ class MigracionesTest {
     assertThat(columnas).contains("email", "hash_contrasena");
     assertThat(columnas).doesNotContain("fallos_seguidos", "bloqueado_hasta");
   }
+
+  @Test
+  void laV14SiembraUnTicketResueltoCuyaRespuestaSoloEstaEnSuComentario() {
+    String estado =
+        jdbc.queryForObject(
+            "select estado from ticket where id = '44444444-4444-4444-4444-444444444447'", String.class);
+    String respuesta =
+        jdbc.queryForObject(
+            "select cuerpo from comentario where ticket_id = '44444444-4444-4444-4444-444444444447'"
+                + " and not interno and semilla",
+            String.class);
+    Integer articulosConLaRespuesta =
+        jdbc.queryForObject(
+            "select count(*) from articulo where cuerpo ilike '%Slack%'", Integer.class);
+    Integer ultimo =
+        jdbc.queryForObject(
+            "select ultimo from secuencia_ticket where organizacion_id = '11111111-1111-1111-1111-111111111111'",
+            Integer.class);
+
+    assertThat(estado).isEqualTo("RESUELTO");
+    assertThat(respuesta).contains("Reautorizar");
+    assertThat(articulosConLaRespuesta).isZero();
+    assertThat(ultimo).isGreaterThanOrEqualTo(7);
+  }
+
+  @Test
+  void laV14DiceEnElArticuloDeExportarQueElCsvSeAbreEnExcel() {
+    String cuerpo =
+        jdbc.queryForObject(
+            "select cuerpo from articulo where id = '66666666-6666-6666-6666-666666666663'", String.class);
+
+    assertThat(cuerpo).contains("Excel").contains("10.000 filas");
+  }
 }

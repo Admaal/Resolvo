@@ -86,6 +86,14 @@ describe('MetricasPage', () => {
     expect(filas[1]).toContain('Clasificación');
   });
 
+  it('los embeddings se nombran como búsqueda', async () => {
+    const fila = { ...metricas.filas[0], operacion: 'embeber', modelo: 'gemini-embedding-001' };
+    ia.mockResolvedValue({ ...metricas, filas: [fila] });
+    const { raiz } = await montar();
+
+    expect(texto(raiz.querySelector('tbody tr th'))).toBe('Búsqueda (embeddings)');
+  });
+
   it('un coste sin tarifa dice «Sin tarifa» con icono, nunca un 0', async () => {
     ia.mockResolvedValue({ ...metricas, costeUsd: null });
     const { raiz } = await montar();
