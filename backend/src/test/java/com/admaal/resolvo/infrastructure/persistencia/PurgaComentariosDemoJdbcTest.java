@@ -83,12 +83,12 @@ class PurgaComentariosDemoJdbcTest {
   }
 
   @Test
-  void laMigracionMarcaLosCuatroComentariosDeLaSemilla() {
+  void lasMigracionesMarcanLosCincoComentariosDeLaSemilla() {
     Integer marcados =
         jdbc.queryForObject(
             "select count(*) from comentario where id::text like '55555555-%' and semilla",
             Integer.class);
 
-    assertThat(marcados).isEqualTo(4);
+    assertThat(marcados).isEqualTo(5); // cuatro de V3 y uno de V14
   }
 }

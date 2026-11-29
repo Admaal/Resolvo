@@ -54,7 +54,8 @@ public class LlamadorGemini {
 
   private record Sondeo(String modelo, boolean responde, long milisegundos, IaNoDisponible fallo) {}
 
-  private record Llamada(String texto, int tokensEntrada, int tokensSalida) {}
+  /** {@code modelo} es el que dice la respuesta (un alias se resuelve en el modelo concreto). */
+  private record Llamada(String texto, String modelo, int tokensEntrada, int tokensSalida) {}
 
   private final ChatModel chat;
   private final List<String> modelos;
@@ -160,12 +161,16 @@ public class LlamadorGemini {
         long ms = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - inicio);
         Respuesta respuesta =
             new Respuesta(
-                llamada.texto(), modelo, llamada.tokensEntrada(), llamada.tokensSalida(), ms);
+                llamada.texto(),
+                llamada.modelo(),
+                llamada.tokensEntrada(),
+                llamada.tokensSalida(),
+                ms);
         avisar(respuesta);
         avisarObservacion(
             new Observacion(
                 contexto,
-                modelo,
+                llamada.modelo(),
                 llamada.tokensEntrada(),
                 llamada.tokensSalida(),
                 TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - inicioPeticion),
@@ -315,8 +320,12 @@ public class LlamadorGemini {
       throw new IaNoDisponible("ia-no-disponible");
     }
     Usage uso = respuesta.getMetadata() == null ? null : respuesta.getMetadata().getUsage();
+    String contesto = respuesta.getMetadata() == null ? null : respuesta.getMetadata().getModel();
     return new Llamada(
-        textoDe(respuesta), tokens(uso, true), tokens(uso, false));
+        textoDe(respuesta),
+        contesto == null || contesto.isBlank() ? modelo : contesto,
+        tokens(uso, true),
+        tokens(uso, false));
   }
 
   /**
