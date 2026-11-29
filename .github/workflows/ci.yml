@@ -34,14 +34,64 @@ jobs:
           GITHUB_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: ./scripts/gates.ps1 ci
 
+  frontend:
+    name: Frontend (Vitest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Dependencias de la SPA
+        working-directory: frontend
+        run: |
+          npm install --global npm@11.6.2
+          npm ci
+      - name: ng test
+        working-directory: frontend
+        run: npx ng test --watch=false
+
+  valla:
+    name: Tests de hooks y gates
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Identidad de git para los repos temporales
+        run: |
+          git config --global user.email ci@example.invalid
+          git config --global user.name ci
+      - name: hooks.tests.ps1
+        shell: pwsh
+        run: ./.cursor/hooks/hooks.tests.ps1
+      - name: gates.tests.ps1
+        shell: pwsh
+        run: ./scripts/gates.tests.ps1
+
+  e2e:
+    name: E2E
+    uses: ./.github/workflows/e2e.yml
+
   gate:
     name: Gate obligatorio
     if: ${{ always() }}
-    needs: [gates]
+    needs: [gates, frontend, valla, e2e]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Comprobar resultados
         shell: pwsh
         run: |
-          if ("${{ needs.gates.result }}" -ne "success") { exit 1 }
+          $resultados = @{
+            gates = "${{ needs.gates.result }}"
+            frontend = "${{ needs.frontend.result }}"
+            valla = "${{ needs.valla.result }}"
+            e2e = "${{ needs.e2e.result }}"
+          }
+          $fallos = @($resultados.GetEnumerator() | Where-Object { $_.Value -ne "success" })
+          foreach ($f in $fallos) { Write-Output "$($f.Key): $($f.Value)" }
+          if ($fallos.Count -gt 0) { exit 1 }
