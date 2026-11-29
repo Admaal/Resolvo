@@ -16,6 +16,7 @@ const DIA = 86_400_000;
 const OPERACIONES: Record<string, string> = {
   sugerir: 'Propuesta de respuesta',
   clasificar: 'Clasificación',
+  embeber: 'Búsqueda (embeddings)',
 };
 
 const ENTERO = new Intl.NumberFormat('es-ES');
@@ -69,8 +70,7 @@ export function inicioDe(rango: Rango, ahora: Date): Date {
           } @else {
             <section class="metricas-cabeza" aria-label="Resumen">
               <p class="metricas-total">
-                <span class="cifra">{{ entero(m.llamadas) }}</span>
-                <span class="texto">{{ m.llamadas === 1 ? 'llamada' : 'llamadas' }} a la IA {{ periodo(m) }}</span>
+                <span class="cifra">{{ entero(m.llamadas) }}</span>{{ ' ' }}<span class="texto">{{ m.llamadas === 1 ? 'llamada' : 'llamadas' }} a la IA {{ periodo(m) }}</span>
               </p>
               <dl class="metricas-resumen">
                 <div>

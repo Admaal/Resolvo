@@ -86,7 +86,7 @@ public final class SugerirRespuesta {
       List<Fragmento> fragmentos =
           base.buscar(
               organizacionId,
-              embebedor.embeber(ticket.asunto() + "\n" + ticket.cuerpo()),
+              embebedor.embeber(organizacionId, ticket.asunto() + "\n" + ticket.cuerpo()),
               FRAGMENTOS,
               ticket.id().valor(),
               distanciaMaxima);
