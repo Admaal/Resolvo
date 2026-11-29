@@ -1,9 +1,7 @@
-# Valla: ficheros de estado de los hooks, no se versionan.
-.cursor/hooks/gauntlet.lock
-.cursor/hooks/gate-timings.log
-.cursor/hooks/gates.lock
-.cursor/hooks/stop.count
-.claude/settings.local.json
+# Configuración local de los agentes (hooks, reglas, skills, red.log): no se versiona.
+.cursor/
+.claude/
+CLAUDE.md
 
 # Gradle y Java
 .gradle/
@@ -12,8 +10,6 @@ backend/.gradle/
 out/
 *.class
 *.log
-# .cursor/red.log no se ignora: es la evidencia del RED.
-!.cursor/red.log
 
 # IDE
 .idea/
