@@ -36,6 +36,11 @@ public final class SesionesEnMemoria implements SesionesRefresh {
 
   private static BonoRefresh copia(BonoRefresh bono) {
     return new BonoRefresh(
-        bono.token(), bono.usuarioId(), bono.familia(), bono.consumido(), bono.revocado());
+                bono.token(),
+        bono.usuarioId(),
+        bono.familia(),
+        bono.consumido(),
+        bono.revocado(),
+        bono.caducaEn());
   }
 }

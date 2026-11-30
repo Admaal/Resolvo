@@ -96,6 +96,51 @@ describe('AuthService', () => {
       }
     });
 
+    /**
+     * Cada pestaña tiene su AuthService, pero la cookie es la misma: si dos pestañas refrescan a la
+     * vez, la segunda gasta un bono ya consumido y la API revoca la sesión entera.
+     */
+    it('dos pestañas que refrescan a la vez piden el refresh de una en una', async () => {
+      const fetchOriginal = globalThis.fetch;
+      const locksOriginal = Object.getOwnPropertyDescriptor(navigator, 'locks');
+      let cola: Promise<unknown> = Promise.resolve();
+      const nombres: string[] = [];
+      Object.defineProperty(navigator, 'locks', {
+        configurable: true,
+        value: {
+          request: (nombre: string, tarea: () => Promise<unknown>) => {
+            nombres.push(nombre);
+            const turno = cola.then(tarea);
+            cola = turno.catch(() => undefined);
+            return turno;
+          },
+        },
+      });
+      let activas = 0;
+      let maximo = 0;
+      globalThis.fetch = async () => {
+        activas++;
+        maximo = Math.max(maximo, activas);
+        await new Promise((resolver) => setTimeout(resolver, 5));
+        activas--;
+        return new Response(JSON.stringify({ access: `aaa.${cuerpo}.zzz` }), { status: 200 });
+      };
+      try {
+        const [primera, segunda] = await Promise.all([
+          new AuthService().restaurar(),
+          new AuthService().restaurar(),
+        ]);
+
+        expect([primera, segunda]).toEqual([true, true]);
+        expect(maximo).toBe(1);
+        expect(nombres).toEqual(['resolvo-refresh', 'resolvo-refresh']);
+      } finally {
+        globalThis.fetch = fetchOriginal;
+        if (locksOriginal) Object.defineProperty(navigator, 'locks', locksOriginal);
+        else delete (navigator as { locks?: unknown }).locks;
+      }
+    });
+
     it('tras terminar, un restaurar nuevo vuelve a pedir refresh', async () => {
       const fetchOriginal = globalThis.fetch;
       let llamadas = 0;
