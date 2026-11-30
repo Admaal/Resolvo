@@ -52,6 +52,21 @@ class ListarTicketsTest {
   }
 
   @Test
+  void unaPaginaEnormeDevuelveVaciaSinError() {
+    RepositorioEnMemoria tickets = new RepositorioEnMemoria();
+    Banco.abrir(tickets, organizacion, autor, Prioridad.BAJA, ahora);
+
+    Pagina<Ticket> lejos =
+        new ListarTickets(tickets)
+            .ejecutar(
+                new ConsultaTickets(
+                    organizacion, autor, Rol.AGENTE, null, null, null, Integer.MAX_VALUE, 50));
+
+    assertThat(lejos.elementos()).isEmpty();
+    assertThat(lejos.total()).isEqualTo(1);
+  }
+
+  @Test
   void acotaElTamanoYLaPagina() {
     RepositorioEnMemoria tickets = new RepositorioEnMemoria();
     Banco.abrir(tickets, organizacion, autor, Prioridad.BAJA, ahora);
