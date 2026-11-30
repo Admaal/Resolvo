@@ -19,7 +19,7 @@ repositories {
 
 dependencies {
     implementation(platform("org.springframework.boot:spring-boot-dependencies:3.5.16"))
-    implementation(platform("org.springframework.ai:spring-ai-bom:1.1.8"))
+    implementation(platform("org.springframework.ai:spring-ai-bom:2.1.0"))
     implementation("org.springframework.ai:spring-ai-starter-model-google-genai")
     implementation("org.springframework.ai:spring-ai-starter-model-google-genai-embedding")
     implementation("org.springframework.boot:spring-boot-starter-web")
