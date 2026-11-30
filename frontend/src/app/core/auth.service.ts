@@ -35,7 +35,16 @@ export class AuthService {
     return this.enCurso;
   }
 
-  private async pedirRefresh(): Promise<boolean> {
+  /**
+   * Las pestañas comparten la cookie: con Web Locks refrescan de una en una y la segunda sale ya con
+   * la cookie rotada por la primera. Sin la API (navegador antiguo o tests), refresca sin esperar.
+   */
+  private pedirRefresh(): Promise<boolean> {
+    const locks = (navigator as Navigator & { locks?: LockManager }).locks;
+    return locks ? locks.request('resolvo-refresh', () => this.refrescar()) : this.refrescar();
+  }
+
+  private async refrescar(): Promise<boolean> {
     try {
       const respuesta = await fetch('/api/sesion/refresh', { method: 'POST', credentials: 'include' });
       if (!respuesta.ok) return false;
