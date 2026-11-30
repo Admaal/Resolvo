@@ -123,6 +123,11 @@ class AbrirTicketTest {
           .toList();
     }
 
+    @Override
+    public Pagina<Ticket> pagina(FiltroTickets filtro, int pagina, int tamano) {
+      throw new UnsupportedOperationException("abrir no lista");
+    }
+
     private Ticket unico() {
       return guardados.get(0);
     }
