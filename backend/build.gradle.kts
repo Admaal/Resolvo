@@ -1,6 +1,6 @@
 plugins {
     java
-    id("org.springframework.boot") version "3.5.16"
+    id("org.springframework.boot") version "4.2.0"
     id("info.solidsoft.pitest") version "1.19.0"
 }
 
