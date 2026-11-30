@@ -8,7 +8,7 @@ Este archivo es la fuente de verdad de la fase, de la valla y de los riesgos abi
 
 **Fases 0 a 6 hechas y desplegadas** (la 6 el 2026-11-19), con pulido posterior hasta el 2026-11-25: rediseño de la SPA, moderación de comentarios, código del ticket en la URL, sesión renovada al caducar el token, visibilidad por autor para el CLIENTE y la auditoría de portfolio. **No hay fase en curso.** Resumen por fase en [docs/fases.md](docs/fases.md); el detalle (qué se comprobó en la demo, RED, verificadores, cifras de cada gate) en [docs/bitacora.md](docs/bitacora.md).
 
-La demo corre en https://resolvo-6lc.pages.dev: SPA en Cloudflare Pages con una Pages Function que hace de proxy `/api` a la API en Render Free (Docker, Frankfurt) y Postgres con pgvector en Neon Free. Migraciones V1 a V14 aplicadas en Neon (V10 y V11 el 2026-11-26 a las 12:08 UTC; V12, reservas del presupuesto, a las 13:29; V13, rondas del outbox, a las 13:34, y V14, ticket de la semilla con respuesta propia, el 2026-11-29 a las 09:59). En la demo el ticket de V14 es RS-10, porque RS-9 ya existía; en una base nueva es RS-7. Ping cada 5 minutos con GitHub Actions.
+La demo corre en https://resolvo-6lc.pages.dev: SPA en Cloudflare Pages con una Pages Function que hace de proxy `/api` a la API en Render Free (Docker, Frankfurt) y Postgres con pgvector en Neon Free. Migraciones V1 a V14 aplicadas en Neon (V10 y V11 el 2026-11-26 a las 12:08 UTC; V12, reservas del presupuesto, a las 13:29; V13, rondas del outbox, a las 13:34, y V14, ticket de la semilla con respuesta propia, el 2026-11-29 a las 09:59). V15 (caducidad del refresh en el servidor) la aplica Render al desplegar el PR que la trae. En la demo el ticket de V14 es RS-10, porque RS-9 ya existía; en una base nueva es RS-7. Ping cada 5 minutos con GitHub Actions.
 
 Lo que hay que saber antes de tocar nada:
 
@@ -16,6 +16,7 @@ Lo que hay que saber antes de tocar nada:
 - Los evals (`backend\gradlew.bat -p backend evals`, workflow [evals.yml](.github/workflows/evals.yml)) llaman a Gemini real y **no forman parte** de `Gate obligatorio` (ADR-0011). Necesitan `RESOLVO_GEMINI_API_KEY`; en local no suele estar, se lanzan con `gh workflow run evals.yml --ref <rama>`.
 - Eventos con outbox en Postgres e idempotencia por consumidor (ADR-0008); métricas de la IA en `GET /api/metricas/ia`, solo ADMIN (ADR-0012).
 - Seguridad de la IA, límites de uso y presupuesto diario por organización en ADR-0013. La IP real del cliente llega en `X-Cliente-Ip`, firmada con `PROXY_CLAVE` (Pages) = `RESOLVO_PROXY_CLAVE` (Render).
+- Sesión: access token de 15 min en memoria; bono de refresco de un solo uso que caduca a los 14 días también en el servidor (V15), leído con `for update` y pedido de una pestaña en una (Web Locks). Un bono reutilizado revoca su familia.
 - Un CLIENTE solo ve y comenta sus tickets (`Ticket.visiblePara`); sobre un ticket ajeno todo responde 404 con el mismo cuerpo que uno inexistente, y el rol se evalúa después.
 
 ## Stack
