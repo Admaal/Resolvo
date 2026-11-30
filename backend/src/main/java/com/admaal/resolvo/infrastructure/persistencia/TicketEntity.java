@@ -58,7 +58,8 @@ public class TicketEntity {
 
   private UUID asignadoId;
 
-  @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
+  // Perezosos: el listado no los necesita; el detalle y el indexado los traen con join fetch.
+  @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
   @JoinColumn(name = "ticket_id", nullable = false)
   private List<ComentarioEntity> comentarios = new ArrayList<>();
 

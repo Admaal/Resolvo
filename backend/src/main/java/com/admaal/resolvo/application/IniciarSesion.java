@@ -28,13 +28,14 @@ public final class IniciarSesion {
   }
 
   public SesionIniciada ejecutar(String email, String contrasena) {
-    Usuario usuario = usuarios.porEmail(email).orElseThrow(CredencialesInvalidas::new);
+    Usuario usuario = usuarios.porEmail(email).orElse(null);
     Instant ahora = reloj.ahora();
-    if (!verificador.coincide(contrasena, usuario.hashContrasena())) {
+    if (!verificador.coincide(contrasena, usuario == null ? null : usuario.hashContrasena())
+        || usuario == null) {
       throw new CredencialesInvalidas();
     }
     String refresh = sesiones.tokenNuevo();
-    sesiones.guardar(BonoRefresh.nuevo(refresh, usuario.id()));
+    sesiones.guardar(BonoRefresh.nuevo(refresh, usuario.id(), ahora));
     String access = tokens.emitir(usuario, ahora.plus(Duration.ofMinutes(15)));
     return new SesionIniciada(access, refresh);
   }

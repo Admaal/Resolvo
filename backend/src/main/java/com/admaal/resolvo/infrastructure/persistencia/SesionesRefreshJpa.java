@@ -31,13 +31,14 @@ public class SesionesRefreshJpa implements SesionesRefresh {
     fila.setFamilia(bono.familia());
     fila.setConsumido(bono.consumido());
     fila.setRevocado(bono.revocado());
+    fila.setCaducaEn(bono.caducaEn());
     bonos.save(fila);
   }
 
   @Override
   public Optional<BonoRefresh> porToken(String token) {
     return bonos
-        .findById(hash(token))
+        .bloqueado(hash(token))
         .map(
             fila ->
                 new BonoRefresh(
@@ -45,7 +46,8 @@ public class SesionesRefreshJpa implements SesionesRefresh {
                     new UsuarioId(fila.getUsuarioId()),
                     fila.getFamilia(),
                     fila.isConsumido(),
-                    fila.isRevocado()));
+                    fila.isRevocado(),
+                    fila.getCaducaEn()));
   }
 
   @Override

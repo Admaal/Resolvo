@@ -13,6 +13,8 @@ import com.admaal.resolvo.domain.Usuario;
 import com.admaal.resolvo.domain.UsuarioId;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
@@ -50,6 +52,26 @@ class IniciarSesionTest {
     assertThat(sesion.access()).isEqualTo("access");
     assertThat(sesion.refresh()).isEqualTo("refresh-1");
     assertThat(vence.get()).isEqualTo(reloj.ahora().plus(Duration.ofMinutes(15)));
+  }
+
+  /** Sin usuario no hay hash; si se respondiera sin comparar, el tiempo delataria el email. */
+  @Test
+  void unEmailInexistenteTambienPasaPorElVerificador() {
+    List<String> hashes = new ArrayList<>();
+    IniciarSesion caso =
+        new IniciarSesion(
+            new RelojManual(ahora),
+            usuariosCon("cliente@acme.test"),
+            (plana, hash) -> {
+              hashes.add(hash);
+              return false;
+            },
+            (usuario, caducidad) -> "access",
+            new SesionesEnMemoria());
+
+    assertThatThrownBy(() -> caso.ejecutar("nadie@acme.test", "demo-resolvo"))
+        .isInstanceOf(CredencialesInvalidas.class);
+    assertThat(hashes).containsExactly((String) null);
   }
 
   private IniciarSesion caso(Reloj reloj, Usuarios usuarios, SesionesRefresh sesiones) {
