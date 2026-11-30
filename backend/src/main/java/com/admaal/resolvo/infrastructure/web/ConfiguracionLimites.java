@@ -9,10 +9,15 @@ public class ConfiguracionLimites implements WebMvcConfigurer {
 
   private final LimiteDeIa limiteDeIa;
   private final LimiteDeComentarios limiteDeComentarios;
+  private final LimiteDeTickets limiteDeTickets;
 
-  public ConfiguracionLimites(LimiteDeIa limiteDeIa, LimiteDeComentarios limiteDeComentarios) {
+  public ConfiguracionLimites(
+      LimiteDeIa limiteDeIa,
+      LimiteDeComentarios limiteDeComentarios,
+      LimiteDeTickets limiteDeTickets) {
     this.limiteDeIa = limiteDeIa;
     this.limiteDeComentarios = limiteDeComentarios;
+    this.limiteDeTickets = limiteDeTickets;
   }
 
   @Override
@@ -24,5 +29,6 @@ public class ConfiguracionLimites implements WebMvcConfigurer {
             "/api/tickets/*/clasificaciones",
             "/api/conocimiento/reindexar");
     registro.addInterceptor(limiteDeComentarios).addPathPatterns("/api/tickets/*/comentarios");
+    registro.addInterceptor(limiteDeTickets).addPathPatterns("/api/tickets");
   }
 }

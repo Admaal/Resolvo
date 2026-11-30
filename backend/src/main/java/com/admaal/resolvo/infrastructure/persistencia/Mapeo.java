@@ -53,6 +53,11 @@ public final class Mapeo {
         fila.getOcultoEn());
   }
 
+  /** Sin tocar los comentarios (perezosos): solo para el listado. */
+  static Ticket ticketSinComentarios(TicketEntity fila) {
+    return ticket(fila, List.of());
+  }
+
   static Ticket ticket(TicketEntity fila) {
     List<Comentario> comentarios = new ArrayList<>();
     for (ComentarioEntity comentario : fila.getComentarios()) {
@@ -65,6 +70,10 @@ public final class Mapeo {
               comentario.getCreadoEn(),
               moderacion(comentario)));
     }
+    return ticket(fila, comentarios);
+  }
+
+  private static Ticket ticket(TicketEntity fila, List<Comentario> comentarios) {
     return Ticket.rehidratar(
         new TicketId(fila.getId()),
         new OrganizacionId(fila.getOrganizacionId()),
