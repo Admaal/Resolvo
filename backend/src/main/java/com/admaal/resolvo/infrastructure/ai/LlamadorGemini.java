@@ -6,22 +6,13 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.ai.chat.metadata.Usage;
 import org.springframework.ai.chat.model.ChatModel;
-import org.springframework.ai.chat.model.ChatResponse;
-import org.springframework.ai.chat.model.Generation;
-import org.springframework.ai.chat.prompt.Prompt;
-import org.springframework.ai.google.genai.GoogleGenAiChatOptions;
 import org.springframework.ai.google.genai.common.GoogleGenAiThinkingLevel;
 
 /**
@@ -54,23 +45,10 @@ public class LlamadorGemini {
 
   private record Sondeo(String modelo, boolean responde, long milisegundos, IaNoDisponible fallo) {}
 
-  /** {@code modelo} es el que dice la respuesta (un alias se resuelve en el modelo concreto). */
-  private record Llamada(String texto, String modelo, int tokensEntrada, int tokensSalida) {}
-
-  private final ChatModel chat;
+  private final LlamadaAGemini gemini;
   private final List<String> modelos;
-  private final Duration limite;
   private final int maxIntentos;
-  private final GoogleGenAiThinkingLevel razonamiento;
-  private final ExecutorService llamadas =
-      Executors.newCachedThreadPool(
-          tarea -> {
-            Thread hilo = new Thread(tarea, "gemini-llamada");
-            hilo.setDaemon(true);
-            return hilo;
-          });
-  private final List<Consumer<Respuesta>> observadores = new CopyOnWriteArrayList<>();
-  private final List<Consumer<Observacion>> observacionesDeLlamadas = new CopyOnWriteArrayList<>();
+  private final ObservadoresDeGemini observadores = new ObservadoresDeGemini();
   private volatile List<String> orden;
   private volatile String modeloUsado;
 
@@ -89,14 +67,13 @@ public class LlamadorGemini {
       Duration limitePorIntento,
       int maxIntentos,
       String razonamiento) {
-    this.razonamiento = nivel(razonamiento);
+    GoogleGenAiThinkingLevel nivel = nivel(razonamiento);
     if (modelos.isEmpty()) {
       throw new IllegalArgumentException("hace falta al menos un modelo");
     }
-    this.chat = chat;
+    this.gemini = new LlamadaAGemini(chat, limitePorIntento, nivel);
     this.modelos = List.copyOf(modelos);
     this.orden = this.modelos;
-    this.limite = limitePorIntento;
     this.maxIntentos = Math.max(1, maxIntentos);
     this.modeloUsado = this.modelos.get(0);
   }
@@ -127,7 +104,7 @@ public class LlamadorGemini {
    * falla no rompe la llamada.
    */
   public void observar(Consumer<Respuesta> observador) {
-    observadores.add(observador);
+    observadores.alResponder(observador);
   }
 
   /**
@@ -137,7 +114,7 @@ public class LlamadorGemini {
    * registro de metricas.
    */
   public void observarLlamadas(Consumer<Observacion> observador) {
-    observacionesDeLlamadas.add(observador);
+    observadores.alTerminar(observador);
   }
 
   public Respuesta llamar(String prompt) {
@@ -156,7 +133,7 @@ public class LlamadorGemini {
       ultimoModelo = modelo;
       long inicio = System.nanoTime();
       try {
-        Llamada llamada = llamar(modelo, prompt);
+        LlamadaAGemini.Llamada llamada = gemini.llamar(modelo, prompt);
         modeloUsado = modelo;
         long ms = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - inicio);
         Respuesta respuesta =
@@ -166,8 +143,8 @@ public class LlamadorGemini {
                 llamada.tokensEntrada(),
                 llamada.tokensSalida(),
                 ms);
-        avisar(respuesta);
-        avisarObservacion(
+        observadores.respuesta(respuesta);
+        observadores.observacion(
             new Observacion(
                 contexto,
                 llamada.modelo(),
@@ -196,7 +173,7 @@ public class LlamadorGemini {
   }
 
   private void avisarFallo(Contexto contexto, String modelo, long inicioPeticion) {
-    avisarObservacion(
+    observadores.observacion(
         new Observacion(
             contexto,
             modelo,
@@ -204,26 +181,6 @@ public class LlamadorGemini {
             0,
             TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - inicioPeticion),
             false));
-  }
-
-  private void avisarObservacion(Observacion observacion) {
-    for (Consumer<Observacion> observador : observacionesDeLlamadas) {
-      try {
-        observador.accept(observacion);
-      } catch (RuntimeException error) {
-        LOG.warn("Un observador de llamadas de Gemini fallo: {}", error.getMessage());
-      }
-    }
-  }
-
-  private void avisar(Respuesta respuesta) {
-    for (Consumer<Respuesta> observador : observadores) {
-      try {
-        observador.accept(respuesta);
-      } catch (RuntimeException error) {
-        LOG.warn("Un observador de Gemini fallo: {}", error.getMessage());
-      }
-    }
   }
 
   /**
@@ -234,7 +191,7 @@ public class LlamadorGemini {
   public String comprobar() {
     List<Future<Sondeo>> tareas = new ArrayList<>();
     for (String modelo : modelos) {
-      tareas.add(llamadas.submit(() -> sondear(modelo)));
+      tareas.add(gemini.enParalelo(() -> sondear(modelo)));
     }
     List<Sondeo> sanos = new ArrayList<>();
     IaNoDisponible ultimoFallo = null;
@@ -263,7 +220,7 @@ public class LlamadorGemini {
   private Sondeo sondear(String modelo) {
     long inicio = System.nanoTime();
     try {
-      llamar(modelo, "Responde solo con la palabra: ok");
+      gemini.llamar(modelo, "Responde solo con la palabra: ok");
       long ms = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - inicio);
       LOG.info("Gemini sondeo: {} responde en {} ms", modelo, ms);
       return new Sondeo(modelo, true, ms, null);
@@ -287,72 +244,5 @@ public class LlamadorGemini {
     } catch (ExecutionException fallo) {
       throw new IllegalStateException(fallo.getCause());
     }
-  }
-
-  private Llamada llamar(String modelo, String prompt) {
-    Future<ChatResponse> tarea =
-        llamadas.submit(
-            () ->
-                chat.call(
-                    new Prompt(
-                        prompt,
-                        GoogleGenAiChatOptions.builder()
-                            .model(modelo)
-                            .thinkingLevel(razonamiento)
-                            .build())));
-    ChatResponse respuesta;
-    try {
-      respuesta = tarea.get(limite.toMillis(), TimeUnit.MILLISECONDS);
-    } catch (TimeoutException agotado) {
-      tarea.cancel(true);
-      throw new RuntimeException("tiempo agotado con el modelo " + modelo, agotado);
-    } catch (InterruptedException interrumpido) {
-      Thread.currentThread().interrupt();
-      tarea.cancel(true);
-      throw new IllegalStateException(interrumpido);
-    } catch (ExecutionException fallo) {
-      if (fallo.getCause() instanceof RuntimeException causa) {
-        throw causa;
-      }
-      throw new RuntimeException(fallo.getCause());
-    }
-    if (respuesta == null || respuesta.getResult() == null) {
-      throw new IaNoDisponible("ia-no-disponible");
-    }
-    Usage uso = respuesta.getMetadata() == null ? null : respuesta.getMetadata().getUsage();
-    String contesto = respuesta.getMetadata() == null ? null : respuesta.getMetadata().getModel();
-    return new Llamada(
-        textoDe(respuesta),
-        contesto == null || contesto.isBlank() ? modelo : contesto,
-        tokens(uso, true),
-        tokens(uso, false));
-  }
-
-  /**
-   * Spring AI devuelve una Generation por cada parte de la respuesta de Gemini, y getResult() es
-   * solo la primera: un modelo que reparte el JSON en varias partes llegaba cortado y se tomaba por
-   * una respuesta no interpretable. Se une el texto de todas las partes.
-   *
-   * <p>No filtra partes de razonamiento: Spring AI 1.1.8 no marca cuales lo son y hoy no se pide
-   * {@code includeThoughts}. Si algun dia se activa, su texto se mezclaria con el JSON y habria que
-   * filtrarlas aqui.
-   */
-  private static String textoDe(ChatResponse respuesta) {
-    StringBuilder texto = new StringBuilder();
-    for (Generation parte : respuesta.getResults()) {
-      String trozo = parte.getOutput() == null ? null : parte.getOutput().getText();
-      if (trozo != null) {
-        texto.append(trozo);
-      }
-    }
-    return texto.toString();
-  }
-
-  private static int tokens(Usage uso, boolean entrada) {
-    if (uso == null) {
-      return 0;
-    }
-    Integer valor = entrada ? uso.getPromptTokens() : uso.getCompletionTokens();
-    return valor == null ? 0 : valor;
   }
 }
