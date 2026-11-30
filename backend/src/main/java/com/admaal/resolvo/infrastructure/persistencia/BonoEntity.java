@@ -4,6 +4,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.time.Instant;
 import java.util.UUID;
 
 @Entity
@@ -25,6 +26,9 @@ public class BonoEntity {
 
   @Column(nullable = false)
   private boolean revocado;
+
+  @Column(nullable = false)
+  private Instant caducaEn;
 
   public String getTokenHash() {
     return tokenHash;
@@ -64,5 +68,13 @@ public class BonoEntity {
 
   public void setRevocado(boolean revocado) {
     this.revocado = revocado;
+  }
+
+  public Instant getCaducaEn() {
+    return caducaEn;
+  }
+
+  public void setCaducaEn(Instant caducaEn) {
+    this.caducaEn = caducaEn;
   }
 }
