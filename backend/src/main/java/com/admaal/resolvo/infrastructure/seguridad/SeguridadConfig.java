@@ -4,6 +4,7 @@ import com.admaal.resolvo.application.Reloj;
 import com.admaal.resolvo.application.VerificadorContrasena;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.UUID;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import org.springframework.beans.factory.annotation.Value;
@@ -42,7 +43,16 @@ public class SeguridadConfig {
 
   @Bean
   VerificadorContrasena verificador(PasswordEncoder encoder) {
-    return encoder::matches;
+    return verificadorCon(encoder);
+  }
+
+  /** Sin hash compara contra uno de relleno, del mismo coste, y nunca coincide. */
+  static VerificadorContrasena verificadorCon(PasswordEncoder encoder) {
+    String relleno = encoder.encode(UUID.randomUUID().toString());
+    return (plana, hash) -> {
+      boolean coincide = encoder.matches(plana, hash == null ? relleno : hash);
+      return hash != null && coincide;
+    };
   }
 
   @Bean

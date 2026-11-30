@@ -36,6 +36,17 @@ class MigracionesTest {
   }
 
   @Test
+  void laV15ExigeCaducidadEnCadaBonoDeRefresco() {
+    var columna =
+        jdbc.queryForMap(
+            "select is_nullable, column_default from information_schema.columns"
+                + " where table_name = 'bono_refresh' and column_name = 'caduca_en'");
+
+    assertThat(columna.get("is_nullable")).isEqualTo("NO");
+    assertThat(columna.get("column_default")).isNull();
+  }
+
+  @Test
   void laV14SiembraUnTicketResueltoCuyaRespuestaSoloEstaEnSuComentario() {
     String estado =
         jdbc.queryForObject(
