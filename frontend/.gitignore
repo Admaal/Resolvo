@@ -46,3 +46,6 @@ Thumbs.db
 # Playwright (E2E)
 /test-results/
 /playwright-report/
+
+# Estado local de wrangler pages dev
+/.wrangler
