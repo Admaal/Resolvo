@@ -1,5 +1,6 @@
 package com.admaal.resolvo.infrastructure.web;
 
+import com.admaal.resolvo.domain.BonoRefresh;
 import com.admaal.resolvo.infrastructure.AplicacionDeResolvo;
 import com.admaal.resolvo.infrastructure.seguridad.SeguridadConfig.CookiePropiedades;
 import jakarta.servlet.http.HttpServletRequest;
@@ -66,7 +67,7 @@ public class SesionControlador {
         .secure(cookies.secure())
         .sameSite("Lax")
         .path("/api/sesion")
-        .maxAge(borrar ? Duration.ZERO : Duration.ofDays(14))
+        .maxAge(borrar ? Duration.ZERO : BonoRefresh.VIGENCIA)
         .build();
   }
 
