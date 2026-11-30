@@ -43,6 +43,8 @@ resolvo:
     ia-por-minuto: ${RESOLVO_LIMITE_IA_POR_MINUTO:10}
     # Comentarios por usuario y minuto (frena el spam en rafaga).
     comentarios-por-minuto: ${RESOLVO_LIMITE_COMENTARIOS_POR_MINUTO:10}
+    # Altas de ticket por usuario y hora (cada alta pesa en la base y en el listado).
+    tickets-por-hora: ${RESOLVO_LIMITE_TICKETS_POR_HORA:20}
   # Demo publica: con true, al arrancar y cada 24 h se borran los comentarios de visitantes de mas de
   # 24 h (la semilla no). Apagado por defecto: solo se activa en la demo desplegada.
   demo:
