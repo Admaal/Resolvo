@@ -30,7 +30,10 @@
               "src/styles/semantic.css",
               "src/styles/themes.css",
               "src/styles.css"
-            ]
+            ],
+            "security": {
+              "autoCsp": true
+            }
           },
           "configurations": {
             "production": {
