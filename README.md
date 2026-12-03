@@ -102,7 +102,7 @@ El log de arranque dice qué modelos responden y en cuánto tiempo (`Gemini sond
    | `RESOLVO_DB_USER` / `RESOLVO_DB_PASSWORD` | credenciales de Neon |
    | `RESOLVO_DB_MIGRATION_URL` / `_USER` / `_PASSWORD` | lo mismo con la conexión directa (Flyway) |
    | `RESOLVO_JWT_SECRET` | secreto generado, al menos 32 bytes |
-   | `RESOLVO_COOKIE_SECURE` | `true` |
+   | `RESOLVO_COOKIE_SECURE` | opcional: `true` por defecto; `false` solo para servir la API por HTTP fuera de `localhost` |
    | `SPRING_PROFILES_ACTIVE` / `RESOLVO_GEMINI_API_KEY` | `gemini` y la clave; sin ellas la IA queda apagada |
    | `RESOLVO_IA_LLAMADAS_DIA` / `RESOLVO_IA_TOKENS_DIA` | opcionales: presupuesto diario de IA por organización (200 y 300000) |
    | `RESOLVO_PROXY_CLAVE` | clave compartida con la Pages Function (la misma que el secreto `PROXY_CLAVE` de Pages: `npx wrangler pages secret put PROXY_CLAVE --project-name resolvo`); sin ella el límite de login cuenta a todos los clientes como uno |
