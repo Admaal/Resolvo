@@ -147,3 +147,10 @@ La IA es un perfil: sin `gemini` no se carga ninguna autoconfiguración de Sprin
   - **Favicon propio**: `favicon.svg` (check en círculo blanco sobre `#c2552d`, como el logo de la cabecera), `favicon.ico` de 16, 32 y 48 px con PNG dentro y `apple-touch-icon.png` de 180 px, generados desde el SVG. RED: `favicon.spec.ts` (3 tests; el primer intento no compilaba por un `crypto` que chocaba con el global del DOM y no cuenta). Comprobado con `wrangler pages dev` sobre la build: los tres iconos cargan con su tipo y la consola no muestra violaciones de CSP.
   - **Dependencias de desarrollo**: `npm audit fix` cierra 10 avisos (1 crítico, `cross-spawn`; el resto de eslint y minimatch). Ninguno llegaba al bundle.
   - **Límite de login repartido entre IP**: queda en ADR-0013 como riesgo aceptado mientras las cuentas sean de demo.
+- Contraste del aviso de servidor dormido (PR #88, 2026-12-03): el aviso mezclaba ámbar con `--bg-6`, casi negro en el tema claro, bajo `--text-1` oscuro (1,2:1). Ahora tiñe `--bg-1` con `--tint` de `--orange`: 13,9:1 en claro y 12,1:1 en oscuro. Es CSS: sin RED; Vitest y `gates.ps1 full` en verde. La rama salía del historial anterior a la reescritura del 2026-11-29 y se rehízo sobre `main` con su único commit.
+- Demo tras los PRs #88 y #89 (2026-12-03): Render en vivo con `48d04fe` (desplegado a las 13:38 UTC) y la SPA subida por «Despliegue SPA». Comprobado en https://resolvo-6lc.pages.dev:
+  - `index.html` enlaza `favicon.svg`, `favicon.ico` y `apple-touch-icon.png`; `favicon.svg` responde 200 con `image/svg+xml`.
+  - Llegan `X-Frame-Options: DENY` y la meta CSP de `autoCsp`; la consola no muestra errores.
+  - El aviso de servidor dormido, inyectado a mano para medirlo, sale con texto `#231c15` sobre beige claro en el tema claro y `#f6efe4` sobre marrón oscuro en el oscuro.
+  - «Entrar como Agente» abre la bandeja y, al recargar `/tickets`, `POST /api/sesion/refresh` da 200 y la sesión sigue: la cookie de refresh funciona por HTTPS con la API nueva. El atributo `Secure` no se vio directamente (la cookie es `HttpOnly`).
+  - Sin comprobar en móvil.
