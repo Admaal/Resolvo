@@ -28,6 +28,7 @@ La opción 1.
 
 - Los contadores viven en el proceso: un reinicio de Render los pone a cero y dos instancias sumarían el doble de cupo. Si hubiera más de una, habría que mover los límites a la base de datos.
 - Un cliente que se bloquea con sus propios fallos espera hasta 15 minutos; otro cliente con la misma cuenta sigue entrando.
+- Riesgo aceptado (auditoría del 2026-12-03): como la clave es (email, cliente), quien reparta los intentos contra una misma cuenta entre muchas IP prueba 5 contraseñas cada 15 minutos por IP. Un tope por cuenta lo frenaría, pero volvería a dejar fuera a todos de las cuentas demo, que tienen la contraseña publicada. Con cuentas reales habría que añadirlo, por ejemplo un tope alto por email con espera progresiva.
 - Los fragmentos ya indexados conservan sus datos personales en `fragmento.texto`: solo se enmascara al enviar. Si se quisiera no almacenarlos, habría que enmascarar al indexar y reindexar.
 - El enmascarado es heurístico: no detecta nombres propios, direcciones ni IBAN con letras, y un número largo que no es una tarjeta puede quedar sin tapar o tapado de más.
 - Los evals miden la resistencia con dos casos de clasificación con instrucciones inyectadas (`c33` y `c34`); la fuente envenenada del RAG solo se cubre con tests unitarios, porque los evals usan los artículos de la semilla.

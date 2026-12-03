@@ -142,3 +142,8 @@ La IA es un perfil: sin `gemini` no se carga ninguna autoconfiguración de Sprin
   - Completo sin mutación en caliente (una corrida de `test`): 3908 ms.
   - Mutación: primera pasada 6 s, 121/124 mutantes (98 %); el gate `full` en caliente tardó 13 s.
   - El gate `full` en frío del 2026-11-30 tardó unos 190 s (136 s de tests y 54 s de mutación). V15 se aplicó en Neon el 2026-11-30 a las 19:01:30 UTC.
+- Restos de la auditoría y favicon (2026-12-03): lo que no cubrían los PRs del 2026-11-30.
+  - **Cookie `Secure` por defecto**: `resolvo.cookie.secure` pasa de `false` a `${RESOLVO_COOKIE_SECURE:true}`; un despliegue sin la variable ya no manda el refresh en claro. En local no estorba (el navegador trata `localhost` como contexto seguro) y los tests la siguen apagando. RED: `CookieSecurePorDefectoTest.laCookieDeRefreshEsSecurePorDefecto` («Expecting value to be true but was false»).
+  - **Favicon propio**: `favicon.svg` (check en círculo blanco sobre `#c2552d`, como el logo de la cabecera), `favicon.ico` de 16, 32 y 48 px con PNG dentro y `apple-touch-icon.png` de 180 px, generados desde el SVG. RED: `favicon.spec.ts` (3 tests; el primer intento no compilaba por un `crypto` que chocaba con el global del DOM y no cuenta). Comprobado con `wrangler pages dev` sobre la build: los tres iconos cargan con su tipo y la consola no muestra violaciones de CSP.
+  - **Dependencias de desarrollo**: `npm audit fix` cierra 10 avisos (1 crítico, `cross-spawn`; el resto de eslint y minimatch). Ninguno llegaba al bundle.
+  - **Límite de login repartido entre IP**: queda en ADR-0013 como riesgo aceptado mientras las cuentas sean de demo.
