@@ -26,8 +26,10 @@ spring:
       write-dates-as-timestamps: false
 
 resolvo:
+  # Secure por defecto: un despliegue sin la variable no manda el refresh en claro. En local no
+  # estorba (el navegador trata localhost como contexto seguro); los tests la apagan.
   cookie:
-    secure: false
+    secure: ${RESOLVO_COOKIE_SECURE:true}
   jwt:
     secret: ${RESOLVO_JWT_SECRET}
   # Clave compartida con la Pages Function de /api: con ella, la API acepta la IP real del cliente
