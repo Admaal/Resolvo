@@ -81,7 +81,6 @@ Repetir la medición: `powershell -NoProfile -File scripts/medir-bucle.ps1`. Las
   - la clave de Gemini de diagnóstico, que hay que revocar en AI Studio, confirmando que la de Render es otra;
   - `PROXY_CLAVE`/`RESOLVO_PROXY_CLAVE`, generada con `openssl rand -hex 32`: el mismo valor en Render y con `npx wrangler pages secret put PROXY_CLAVE --project-name resolvo`.
 - **Health check en Render:** poner `/api/salud` en Settings, Health Checks (el MCP no puede). Sin él, el borde de Render da 502 pasajeros durante el cambio de instancia.
-- **CodeQL:** activar en GitHub, Settings, Code security, «Default setup».
 - **La demo en móvil:** sin comprobar a mano, solo con tests.
 
 **Despliegue y operación**
