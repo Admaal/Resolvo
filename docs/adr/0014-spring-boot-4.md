@@ -43,5 +43,5 @@ Varias cosas compilaban y cambiaban el comportamiento sin avisar. Cada una tiene
   | Boot 3.5.16 | 36,0 s | 6,0 s | 184 MiB | 96 % |
   | Boot 4.2.0 | 37,1 s | 6,3 s | 203 MiB | 96 % |
 
-  La cifra en Render llega con el despliegue.
+  En Render, el mismo día: 35,2 y 36,0 s en los dos primeros arranques con la 4.2.0, frente a 35,5-44,1 s en los trece anteriores con la 3.5.16. No se nota el segundo de más.
 - Spring Boot 4.2 pide Java 17 como mínimo; subir de Java 21 es otra decisión.
