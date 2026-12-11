@@ -10,6 +10,13 @@ updates:
       interval: weekly
       day: monday
     open-pull-requests-limit: 5
+    # Spring Boot y Spring AI suben de mayor juntos y con cambios de codigo: un PR suelto no compila
+    # o sale en verde sin probar nada.
+    ignore:
+      - dependency-name: "org.springframework.boot*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "org.springframework.ai*"
+        update-types: ["version-update:semver-major"]
     groups:
       gradle:
         patterns: ["*"]
@@ -21,6 +28,10 @@ updates:
       interval: weekly
       day: monday
     open-pull-requests-limit: 5
+    # La version de TypeScript la marca Angular (peer dependency de @angular/compiler-cli).
+    ignore:
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
     groups:
       npm:
         patterns: ["*"]
