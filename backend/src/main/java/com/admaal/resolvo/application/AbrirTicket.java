@@ -3,6 +3,7 @@ package com.admaal.resolvo.application;
 import com.admaal.resolvo.domain.Categoria;
 import com.admaal.resolvo.domain.NoEncontrado;
 import com.admaal.resolvo.domain.PoliticaSla;
+import com.admaal.resolvo.domain.TextoInvalido;
 import com.admaal.resolvo.domain.Ticket;
 import com.admaal.resolvo.domain.TicketId;
 import java.time.Instant;
@@ -24,6 +25,11 @@ public final class AbrirTicket {
   }
 
   public Ticket ejecutar(AbrirTicketComando comando) {
+    if (comando.categoriaId() == null
+        || comando.categoriaId().valor() == null
+        || comando.prioridad() == null) {
+      throw new TextoInvalido();
+    }
     Categoria categoria =
         categorias
             .porId(comando.organizacionId(), comando.categoriaId())
