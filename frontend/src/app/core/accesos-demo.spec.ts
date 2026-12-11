@@ -27,6 +27,26 @@ describe('AccesosDemo', () => {
     ]);
   });
 
+  it('sin destacado conserva el orden y no pinta primario', () => {
+    const { fixture, botones } = montar(() => Promise.resolve());
+
+    expect(botones()[0].textContent).toContain('Entrar como Cliente');
+    expect((fixture.nativeElement as HTMLElement).querySelector('.primario')).toBeNull();
+  });
+
+  it('el rol destacado va primero, es el único primario y entra con su cuenta', async () => {
+    const entrar = vi.fn().mockResolvedValue(undefined);
+    const { fixture, botones } = montar(entrar);
+    fixture.componentRef.setInput('destacado', 'Agente');
+    fixture.detectChanges();
+
+    expect(botones().map((b) => b.classList.contains('primario'))).toEqual([true, false, false]);
+    expect(botones()[0].textContent).toContain('Entrar como Agente');
+    botones()[0].click();
+    await fixture.whenStable();
+    expect(entrar).toHaveBeenCalledWith('agente@acme.test', 'demo-resolvo');
+  });
+
   it.each([
     [0, 'cliente@acme.test'],
     [1, 'agente@acme.test'],
@@ -53,6 +73,19 @@ describe('AccesosDemo', () => {
     expect(entrar).toHaveBeenCalledTimes(1);
     terminar();
     await fixture.whenStable();
+  });
+
+  it.each([
+    ['demasiados-intentos', 'Demasiados intentos'],
+    ['no-autorizado', 'Esta cuenta de demostración no está disponible'],
+    ['otra-cosa', 'No se pudo entrar'],
+  ])('traduce el código %s y lo anuncia', async (codigo, texto) => {
+    const { fixture, botones } = montar(() => Promise.reject(new Error(codigo)));
+    botones()[0].click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')?.textContent).toContain(texto);
   });
 
   it('si falla enseña el error y vuelve a habilitar los accesos', async () => {

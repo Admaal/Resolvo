@@ -1,15 +1,16 @@
-# Resolvo — design.md (Cálido editorial, claro por defecto)
+# Resolvo — design.md (Rotulador, claro por defecto)
 
 > Leyenda de valores: **[m]** medido en el CSS o los tokens publicados por la referencia · **[aprox.]** estimado a ojo sobre capturas · **[propuesta]** decisión propia para completar el sistema.
 > Front: Angular. Los tokens son CSS custom properties con tema por `[data-theme]` (`frontend/src/styles/tokens.css` y `themes.css`); los componentes solo consumen estos tokens.
 > Cambio de dirección del 2026-11-21: la primera versión («neutro denso, modo oscuro primero», al estilo Linear) se veía fría y lejana, con letra de 13px sobre casi negro. Esta dirección conserva la estructura (sidebar, bandeja agrupada por SLA, detalle con panel de IA) y cambia la piel.
+> Cambio de dirección del 2026-12-11: la segunda versión («cálido editorial»: papel crema, serifa y terracota) se parecía demasiado a la de un producto de IA conocido. «Rotulador» conserva la estructura y la densidad, y cambia color, letra, radios y logo. No vuelvas a la crema, la serifa de titulares ni la terracota.
 
 ## 1. Visión
-Resolvo es una herramienta de trabajo diaria para gente que pasa horas en la bandeja, y al otro lado hay un cliente con un problema. El diseño busca **cercanía y calma**: papel cálido en vez de gris, titulares con serifa como en una revista, letra que se lee sin esfuerzo y color reservado para **estados, SLA y la acción principal**. Debe transmitir fiabilidad: la IA propone y siempre enseña de dónde sale lo que dice.
+Resolvo es una herramienta de trabajo diaria para gente que pasa horas en la bandeja, y al otro lado hay un cliente con un problema. El diseño parte de un **rotulador sobre un texto impreso**: tinta casi negra, grises fríos y un amarillo que subraya la fuente de la que sale cada respuesta. La letra se lee sin esfuerzo y el resto del color queda para **estados y SLA**. Debe transmitir fiabilidad: la IA propone y siempre enseña de dónde sale lo que dice.
 
 **Principios**
-1. **Cercano antes que denso.** Texto base de 15px, filas con aire y asuntos en serifa a 17px. La jerarquía va por familia y peso, no por letra diminuta.
-2. **El color significa algo, y solo cuando algo va mal o pide acción.** Terracota para la acción y la IA; rojo, ámbar y verde solo para SLA y estado. Lo normal va en neutro: un ticket en plazo, de prioridad baja o media, no pinta nada de color. Cada dato se dice una sola vez por pantalla (el estado no sale como icono y como chip, ni en el titular y en Propiedades) y cada vista tiene un único botón primario.
+1. **Cercano antes que denso.** Texto base de 15px, filas con aire y asuntos en semibold a 17px. La jerarquía va por tamaño y peso, no por letra diminuta.
+2. **El color significa algo, y solo cuando algo va mal o pide acción.** El amarillo es de la marca: logo, cita y foco, y en oscuro también el botón primario; nunca un estado. Rojo, ámbar, verde, azul y violeta son solo para SLA, estado y notas internas. Lo normal va en neutro: un ticket en plazo, de prioridad baja o media, no pinta nada de color. Cada dato se dice una sola vez por pantalla (el estado no sale como icono y como chip, ni en el titular y en Propiedades) y cada vista tiene un único botón primario.
 3. **La IA es verificable.** Toda afirmación lleva su cita a la fuente, y toda propuesta es editable antes de enviarla.
 4. **Teclado primero.** Cada acción frecuente tiene atajo, y la paleta de comandos (⌘K) llega a todo.
 
@@ -17,47 +18,86 @@ Resolvo es una herramienta de trabajo diaria para gente que pasa horas en la ban
 - [Plain](https://www.plain.com): la bandeja agrupada por urgencia ("Breaching" primero), el chip de tiempo de SLA, los IDs en mono y las filas de dos líneas.
 - [Intercom Helpdesk](https://www.intercom.com/helpdesk): el panel Copilot, con un chip de fuente dentro de la frase y "2 sources" en el pie del borrador.
 - [Linear](https://linear.app): la estructura de sidebar y vista de detalle, y la escala de motion.
-- Tono editorial: revistas y webs con serifa de display sobre papel cálido (Fraunces + sans humanista).
 
 Las referencias sirven de inspiración: no uses sus logos, iconos propios ni fuentes de pago.
 
 ## 2. Tokens
 
 ### 2.1 Color — tema claro (por defecto si el sistema no pide oscuro) [propuesta]
-Contraste medido el 2026-11-21: todo texto y todo chip (color al 12 % sobre cualquier superficie) llega a 4.5:1 como mínimo; `--text-4` queda solo para lo decorativo.
+Todo texto y todo chip (color al 12 % sobre cualquier superficie) llega a 4.5:1 como mínimo: lo comprueba `frontend/src/identidad.spec.ts`. `--text-4` queda solo para lo decorativo.
 ```css
 :root, [data-theme="light"] {
-  --bg-0: #fbf8f3;   /* fondo de la app y del detalle */
-  --bg-1: #fffdf9;   /* paneles y tarjetas */
-  --bg-2: #f6f0e6;   /* hover */
-  --bg-3: #ffffff;   /* inputs y fila seleccionada */
-  --bg-4: #f1eadf;   /* chips y pestaña activa */
-  --bg-5: #ece3d5;   /* pulsado */
-  --bg-6: #2b2219;   /* tooltips y avisos */
-  --bg-sidebar: #f3eee5;
-  --border-1: #ebe3d6; --border-2: #dfd3c1; --border-3: #cdbea8;
-  --text-1: #231c15; --text-2: #4a4037; --text-3: #6a5e50; --text-4: #a89b8b; /* solo decorativo */
-  --accent: #a93f22;       /* texto y enlaces (6.0:1 sobre --bg-1, 5.0:1 sobre --accent-tint) */
-  --accent-solid: #c2552d; /* botón primario con texto #fff (4.9:1) */
-  --accent-tint: #f8e4d6;
-  --red: #ad301e; --orange: #904d05; --yellow: #755a00; --green: #376a34; --blue: #2d628a; --teal: #1f7a72;
-  /* Sombras cálidas: tiñen de marrón, no de negro */
-  --shadow-low: 0 1px 0 #3b2a140d, 0 1px 3px #3b2a1414;
-  --shadow-medium: 0 1px 0 #3b2a140a, 0 8px 22px -10px #6b4a1f40;
-  --shadow-high: 0 18px 44px -16px #6b4a1f52;
+  color-scheme: light;
+  --marca: #ffdf3d;        /* logo y favicon: igual en los dos temas */
+  --on-marca: #15181c;
+  --bg-0: #f6f7f8;         /* fondo de la app y del detalle */
+  --bg-1: #ffffff;         /* paneles: lista, tarjetas */
+  --bg-2: #eff1f3;         /* hover */
+  --bg-3: #ffffff;         /* inputs */
+  --bg-4: #e9ecef;         /* chips y botón secundario */
+  --bg-5: #e2e6ea;         /* pulsado y fila activa */
+  --bg-6: #1b1f24;         /* tooltips y avisos */
+  --bg-sidebar: #eceff1;
+  --border-1: #e1e5e9;
+  --border-2: #cfd5db;
+  --border-3: #b3bcc5;
+  --border-alpha: #15181c14;
+  --text-1: #15181c;
+  --text-2: #3b434c;
+  --text-3: #535c66;
+  --text-4: #97a1ab;       /* solo decorativo */
+  --accent: #15181c;       /* texto y enlaces: tinta, siempre con subrayado u otra señal */
+  --accent-hover: #363e47;
+  --accent-tint: #ffe873;  /* el subrayador: cita y foco */
+  --accent-solid: #15181c; /* botón primario */
+  --on-accent: #ffffff;
+  --red: #aa241c;
+  --orange: #8c4900;
+  --violet: #6a3fb5;
+  --green: #1e6738;
+  --blue: #1e5ba1;
+
+  --shadow-low: 0 1px 2px #15181c14;
+  --shadow-medium: 0 1px 0 #15181c0a, 0 8px 22px -10px #15181c33;
+  --shadow-high: 0 18px 44px -16px #15181c47;
 }
 ```
 
-### 2.2 Color — tema oscuro cálido [propuesta]
-La misma dirección de noche: carbón tostado en vez de negro azulado, y terracota clara como acento.
+### 2.2 Color — tema oscuro [propuesta]
+Grafito neutro. Aquí la tinta no sirve de acento, así que el amarillo pasa también al botón primario y a los enlaces.
 ```css
 [data-theme="dark"] {
-  --bg-0: #17140f; --bg-1: #1e1a14; --bg-2: #241f18; --bg-3: #26211a; --bg-4: #2b251d; --bg-5: #342c22; --bg-6: #3d3428;
-  --bg-sidebar: #120f0b;
-  --border-1: #2e2820; --border-2: #40372b; --border-3: #52473a;
-  --text-1: #f6efe4; --text-2: #d6cbbb; --text-3: #a39684; --text-4: #75695b;
-  --accent: #f0916a; --accent-solid: #e8805a; --on-accent: #1c0f08; --accent-tint: #3a2419;
-  --red: #ff8a73; --orange: #f0a45b; --yellow: #f2c35b; --green: #8fd18a; --blue: #84b6e8; --teal: #6cc8bd;
+  color-scheme: dark;
+  --bg-0: #111316;
+  --bg-1: #181b1f;
+  --bg-2: #1e2227;
+  --bg-3: #1d2126;
+  --bg-4: #242930;
+  --bg-5: #2c323a;
+  --bg-6: #343b44;
+  --bg-sidebar: #0c0e10;
+  --border-1: #262b31;
+  --border-2: #363d46;
+  --border-3: #4a535e;
+  --border-alpha: #ffffff14;
+  --text-1: #f1f3f5;
+  --text-2: #c9cfd6;
+  --text-3: #a6afb9;
+  --text-4: #66707c;
+  --accent: #ffdf3d;
+  --accent-hover: #ffe873;
+  --accent-tint: #3d3610;
+  --accent-solid: #ffdf3d;
+  --on-accent: #15181c;
+  --red: #ff8a80;
+  --orange: #f5a860;
+  --violet: #c4a8fa;
+  --green: #7fd39a;
+  --blue: #86b8f5;
+
+  --shadow-low: 0 1px 2px #0000004d;
+  --shadow-medium: 0 8px 24px -8px #00000080;
+  --shadow-high: 0 20px 48px -12px #000000a6;
 }
 ```
 
@@ -65,7 +105,7 @@ La misma dirección de noche: carbón tostado en vez de negro azulado, y terraco
 ```css
 :root {
   --status-open:      var(--blue);    /* Abierto */
-  --status-pending:   var(--yellow);  /* Pendiente (esperando al cliente) */
+  --status-pending:   var(--violet);  /* Pendiente: violeta para no confundirse con la marca */
   --status-resolved:  var(--green);   /* Resuelto */
   --status-closed:    var(--text-3);  /* Cerrado */
   --sla-ok:           var(--text-3);  /* SLA en plazo: neutro, sin alarma */
@@ -82,12 +122,12 @@ La misma dirección de noche: carbón tostado en vez de negro azulado, y terraco
 Un estado nunca va solo con color: lleva siempre icono y texto (§4.2).
 
 ### 2.4 Tipografía
-- **Display:** `Fraunces` (variable, con eje óptico) en titulares de página, asunto del ticket, asuntos de la bandeja y la marca. Peso 500–600, tracking −0.01em.
-- **UI:** `Instrument Sans`, sans humanista que acompaña a la serifa sin competir. Texto por defecto a 15px.
-- **Mono** (IDs de ticket, tiempos de SLA, citas, contadores): `Geist Mono`.
+- **Interfaz y titulares:** `Schibsted Grotesk` (variable), una grotesca de periódico. Una sola familia: los titulares se distinguen por peso 700 y tracking de −0.02 a −0.03em. Texto por defecto a 15px.
+- **Mono** (IDs de ticket, tiempos de SLA, citas, contadores y cifras en tabla): `Geist Mono`.
 - Evitar Inter, Roboto y Arial: son lo que hacía la UI genérica y lejana.
 
-Pesos: 400 normal, 500 medium y 600 semibold.
+Pesos: 400 normal, 500 medium, 600 semibold y 700 bold.
+Las cifras tabulares (`tabular-nums`) de Schibsted Grotesk separan la coma («0 , 02»): en tablas se usa la mono.
 
 | Token | Tamaño | Peso | Uso |
 |---|---|---|---|
@@ -95,10 +135,10 @@ Pesos: 400 normal, 500 medium y 600 semibold.
 | `--fs-mini` | 13px | 400–500 | chips y metadatos |
 | `--fs-small` | 14px | 400–500 | botones, etiquetas de formulario, cabeceras de mensaje |
 | `--fs-regular` | 15px | 400 | **texto por defecto**, conversación y artículos |
-| `--fs-large` | 17px | 500 (serifa) | asunto en la fila de la bandeja |
-| `--fs-title3` | 22px | 600 (serifa) | cabeceras de panel |
-| `--fs-title2` | 30px | 500–600 (serifa) | título de página y asunto del ticket |
-| `--fs-title1` | 40px | 500 (serifa) | titulares de inicio y acceso |
+| `--fs-large` | 17px | 600 | asunto en la fila de la bandeja |
+| `--fs-title3` | 22px | 700 | cabeceras de panel |
+| `--fs-title2` | 30px | 700 | título de página y asunto del ticket |
+| `--fs-title1` | 40px | 700 | titulares de inicio y acceso |
 
 ### 2.5 Spacing, radius, shadow, layout
 ```css
@@ -106,11 +146,11 @@ Pesos: 400 normal, 500 medium y 600 semibold.
   --space-0_5: 2px; --space-1: 4px; --space-1_5: 6px; --space-2: 8px; --space-2_5: 10px; --space-3: 12px;
   --space-3_5: 14px; --space-4: 16px; --space-5: 20px; --space-6: 24px; --space-8: 32px; --space-10: 40px; --space-12: 48px;
 
-  --radius-xs: 5px;   /* citas */
-  --radius-sm: 8px;   /* logo y controles pequeños */
-  --radius-md: 10px;  /* botones, inputs e ítems de navegación */
-  --radius-lg: 14px;  /* filas de la bandeja */
-  --radius-xl: 18px;  /* tarjetas, burbujas, panel de IA y compositor */
+  --radius-xs: 4px;   /* citas */
+  --radius-sm: 6px;   /* logo y controles pequeños */
+  --radius-md: 8px;  /* botones, inputs e ítems de navegación */
+  --radius-lg: 10px;  /* filas de la bandeja */
+  --radius-xl: 12px;  /* tarjetas, burbujas, panel de IA y compositor */
   --radius-pill: 9999px; /* chips y botones segmentados */
 
   --h-control-sm: 28px; --h-control: 36px; --h-control-lg: 42px;
@@ -159,9 +199,13 @@ Pesos: 400 normal, 500 medium y 600 semibold.
 
 ### 4.0 Inicio y acceso
 Es lo primero que ve quien llega, así que cuenta qué es Resolvo antes de pedir nada.
-- **Inicio (`/`)**, pública. Cabecera con logo, cambio de tema y «Iniciar sesión» (o «Ir a la bandeja» si ya hay sesión). Héroe centrado con una etiqueta, el titular (`clamp(2rem, 1rem + 4vw, 3.25rem)`, 590) y un subtítulo de dos líneas. Debajo, los **accesos de demostración** (el punto siguiente) y, a continuación, una maqueta de la bandeja y del panel de IA hecha en HTML y CSS, sin imágenes y marcada `aria-hidden`. Luego tres tarjetas de valor (respuestas con citas, SLA a la vista, la IA propone y tú decides), «Cómo funciona» en tres pasos y un pie con el enlace al código.
-- **Accesos de demostración:** «Entrar como Cliente / Agente / Admin», cada uno con una línea de lo que puede hacer ese rol. Entran con un clic con la cuenta demo, se deshabilitan mientras entra (un doble clic no entra dos veces) y enseñan el mismo error que el formulario si falla.
-- **Login (`/login`)** a dos columnas: a la izquierda `--bg-1` con el logo, una frase y tres puntos del producto; a la derecha «← Volver al inicio», el formulario (email y contraseña, 24rem de ancho), un separador «o usa la demostración» y los accesos demo. Con <960px queda una sola columna y la columna izquierda se reduce al logo. Tras entrar se vuelve a la ruta que se pedía (`?volver=`), solo si es interna.
+- **Inicio (`/`)**, pública y corta: enseña el producto en vez de describirlo, y cada idea se dice una sola vez. Cabecera con logo, cambio de tema y, si ya hay sesión, «Ir a la bandeja»; sin sesión no repite la entrada.
+  - **Héroe** a dos columnas, alineado a la izquierda y sin etiqueta encima: titular (`clamp(2.25rem, 1.25rem + 3.4vw, 3.5rem)`), una frase y los **accesos de demostración** (el punto siguiente). Al lado, la captura del asistente con su fuente abierta.
+  - **«Lo urgente, primero»**, con la bandeja a todo el ancho, y **«Al cliente solo le llega lo que apruebas»**, con el mismo ticket visto por el cliente. Debajo, el pie con el enlace al código. Con <960px todo va en una columna.
+  - **Capturas:** son de la aplicación real con datos de ejemplo, nunca maquetas dibujadas. Las genera `npm run capturas` en `public/capturas/`, en claro y en oscuro, con recorte propio para móvil. Hay que repetirlas cuando cambie la bandeja, el asistente o el hilo. Llevan `alt`, `width` y `height`, y siguen al tema elegido.
+  - Sin etiquetas sobre el titular, tarjetas de icono en fila ni pasos numerados.
+- **Accesos de demostración:** «Entrar como Cliente / Agente / Admin», cada uno con una línea de lo que puede hacer ese rol. Son la única forma de entrar: no hay registro ni más cuentas. Agente va primero y es el único botón primario. Entran con un clic con la cuenta demo, se deshabilitan mientras entra (un doble clic no entra dos veces) y enseñan el error debajo si falla.
+- **Login (`/login`)** a dos columnas: a la izquierda `--bg-1` con el logo, una frase y tres puntos del producto; a la derecha «← Volver al inicio», «Elige cómo entrar» y los accesos demo, sin campos de email ni contraseña. Es adonde se llega sin sesión o al caducar. Con <960px queda una sola columna y la columna izquierda se reduce al logo. Tras entrar se vuelve a la ruta que se pedía (`?volver=`), solo si es interna.
 - **Lista de tickets vacía del panel derecho:** icono de mensaje a 48px, «Elige un ticket de la lista…» y la pista de atajos con `kbd`.
 - **El SLA solo se muestra mientras corre** (ticket abierto o pendiente): un ticket resuelto o cerrado no lleva chip de SLA, ni rojo por un plazo que ya no importa.
 
@@ -199,7 +243,7 @@ Icono circular de 14px, al estilo de Linear [aprox.], siempre con tooltip o text
 - **Agrupación por defecto por urgencia** (patrón Plain): primero "SLA incumplido", luego "En riesgo", "Urgente" y "Resto". La cabecera de cada grupo lleva icono del color del grupo, nombre en 590 y contador en `--text-3`, y es colapsable.
 - **Fila calmada (construida el 2026-11-21, sustituye a la de chips):** tres líneas, sin píldoras.
   - Línea 1: ID en mono `--text-3` y, a la derecha, el SLA como **texto** en mono con icono (reloj o alerta). En plazo va en `--text-3`; en riesgo en `--sla-risk`; incumplido en `--sla-breached` y peso 600. Solo se pinta mientras el ticket está abierto o pendiente, y lleva texto accesible («SLA incumplido: −5d 17h»).
-  - Línea 2: el asunto en serifa (`--fs-large`), hasta dos líneas.
+  - Línea 2: el asunto en semibold (`--fs-large`), hasta dos líneas.
   - Línea 3: el icono de estado con su nombre en `--text-3` y, solo si es Alta o Urgente, la prioridad con icono y su color. Baja y Media no se dicen en la fila.
   - Sin avatar, vista previa ni hora en la fila: son candidatos a la densidad «cómoda» (pendiente).
 - **Estados de fila:**
@@ -213,11 +257,11 @@ Icono circular de 14px, al estilo de Linear [aprox.], siempre con tooltip o text
 
 ### 4.5 Vista de ticket (conversación)
 - **Cabecera:** ID en mono, asunto en `--fs-large`, selector de estado, asignado, prioridad, navegación "3 / 84" con ↑↓ y menú "⋯".
-- **Mensajes:** una columna de tarjetas blancas con la esquina superior izquierda casi recta (apunta al avatar), sombra baja y avatar de 32px con iniciales en `--accent-tint`. Las notas internas van en ámbar con borde discontinuo.
+- **Mensajes:** una columna de tarjetas blancas con la esquina superior izquierda casi recta (apunta al avatar), sombra baja y avatar de 32px con iniciales en `--accent-tint`. Las notas internas van en violeta con borde discontinuo.
   - Cada mensaje lleva avatar, nombre en 510, hora y cuerpo en `--fs-regular` `--text-1`.
   - Mensaje del cliente: fondo `--bg-1`.
   - Respuesta del agente: tarjeta `--bg-2` con borde `--border-1`.
-  - **Nota interna:** fondo con el amarillo al 8% y una etiqueta "Nota interna" en amarillo, para que no se confunda con lo que lee el cliente.
+  - **Nota interna:** fondo con el violeta al 7% y una etiqueta "Nota interna" en violeta, para que no se confunda con lo que lee el cliente.
 - **Eventos del sistema:** una línea en `--fs-mini` `--text-3`, por ejemplo "Ana asignó a Luis · hace 2 min" (patrón Linear).
 - **Compositor:** fijo abajo, con tabs Responder y Nota, editor de texto enriquecido, adjuntos, plantillas (con atajo "/") y el botón primario "Enviar" (⌘↵) con un desplegable para "Enviar y resolver".
 
@@ -255,7 +299,7 @@ Icono circular de 14px, al estilo de Linear [aprox.], siempre con tooltip o text
 - Columna izquierda con el árbol de colecciones (como la sidebar).
 - Centro con el artículo en `--fs-regular`, ancho máximo de 720px y títulos en `--fs-large` o `--fs-title3`.
 - Metadatos: autor, actualización, estado (Borrador, Publicado, Revisar) y "Citado en 42 respuestas este mes", que conecta la KB con la IA.
-- Un aviso "Desactualizado" (más de 90 días) en amarillo, porque la IA lo cita.
+- Un aviso "Desactualizado" (más de 90 días) en ámbar, porque la IA lo cita.
 - Editor en bloques, con barra flotante al seleccionar texto.
 
 ### 4.9 Métricas y SLA [propuesta]
@@ -302,8 +346,8 @@ Cualquier persona con acceso puede escribir, así que hay que poder retirar lo q
 - **Demo pública:** con `RESOLVO_DEMO_PURGAR_COMENTARIOS=true`, al arrancar y cada 24 h se borran los comentarios de visitantes de más de 24 h; los de la semilla se conservan.
 
 ### 4.12 Otros
-- **Avatares:** 16, 20, 24 o 32px, circulares, con inicial sobre `--bg-4` y texto `--text-2` (construido así el 2026-11-21: ya no son terracota). El color derivado del nombre sigue pendiente.
-- **Nota interna:** el aviso es icono (candado) y texto en ámbar, sin píldora.
+- **Avatares:** 16, 20, 24 o 32px, circulares, con inicial sobre `--bg-4` y texto `--text-2`. El color derivado del nombre sigue pendiente.
+- **Nota interna:** el aviso es icono (candado) y texto en violeta, sin píldora.
 - **Etiquetas:** punto de color de 8px y texto `--text-2` sobre `--bg-4` con `--radius-xs`, al estilo Linear (sin fondo de color pleno).
 - **Toasts:** abajo a la izquierda, sobre `--bg-6`, con "Deshacer" en las acciones destructivas (5s).
 - **Tooltips:** `--bg-6`, `--fs-mini`, retardo de 400ms y atajo incluido.
@@ -332,7 +376,7 @@ Cualquier persona con acceso puede escribir, así que hay que poder retirar lo q
 - Probar cada pantalla en oscuro **y** en claro con los mismos componentes.
 
 **Don't**
-- Usar el acento índigo para avisos, porque el SLA tiene sus propios colores.
+- Usar el amarillo de la marca para avisos o estados: el SLA tiene sus propios colores.
 - Indicar un estado solo con color.
 - Usar `--text-4` en texto que el usuario tenga que leer.
 - Sombras en paneles fijos (solo en lo que flota).
@@ -340,30 +384,7 @@ Cualquier persona con acceso puede escribir, así que hay que poder retirar lo q
 - Texto de la IA sin marca ✦, o una respuesta sin fuentes presentada como segura.
 
 ## 8. Accesibilidad (WCAG AA)
-Contrastes calculados en oscuro sobre `--bg-1` #0f1011:
-- `--text-1` 17.9:1 ✅
-- `--text-2` 13.0:1 ✅
-- `--text-3` 5.9:1 ✅
-- `--text-4` 3.3:1 ⚠️ (solo decorativo o deshabilitado)
-- `--accent` 5.0:1 ✅
-- `--red` 5.5 ✅
-- `--orange` 7.2 ✅
-- `--yellow` 11.0 ✅
-- `--green` 6.0 ✅
-- `--blue` 7.5 ✅
-- `--teal` 7.9 ✅
-- El texto blanco del botón primario sobre `--accent-solid` da 4.7:1 ✅.
-
-En claro sobre #fff:
-- `--text-1` 16.3 ✅
-- `--text-3` 5.9 ✅
-- `--text-4` 2.8 ⚠️ (solo decorativo)
-- `--accent` 4.7 ✅
-- `--red` 5.5 ✅
-- `--orange` 4.7 ✅
-- `--yellow` 5.1 ✅
-- `--green` 5.1 ✅
-- `--blue` 5.7 ✅
+`frontend/src/identidad.spec.ts` calcula los contrastes de los dos temas en cada `npm test`: textos, estados y chips sobre todas las superficies, botón primario, cita y logo. El mínimo es 4.5:1. Quedan fuera `--text-4` y lo deshabilitado, que nunca llevan información imprescindible.
 
 Revisa además estos puntos:
 - **Texto de chips:** cuando el chip tenga el tinte al 12% (es un poco menos que sobre el fondo puro).
@@ -395,7 +416,7 @@ Revisa además estos puntos:
   - `rs-empty-state`
   - `rs-toast`
 - Menús, popovers y tooltips con `@angular/cdk/overlay` y `a11y` (FocusTrap, ListKeyManager para la bandeja y la paleta de comandos).
-- Fuentes autoalojadas en `frontend/public/fonts/` (woff2 variables, solo subconjunto latino, licencia SIL OFL con su texto en la misma carpeta) y declaradas en `src/styles/fuentes.css` con `font-display: swap`. Fraunces e Instrument Sans se precargan en `index.html`; no hay peticiones a Google.
+- Fuentes autoalojadas en `frontend/public/fonts/` (woff2 variables, solo subconjunto latino, licencia SIL OFL con su texto en la misma carpeta) y declaradas en `src/styles/fuentes.css` con `font-display: swap`. Schibsted Grotesk se precarga en `index.html`; no hay peticiones a Google.
 
 ## 10. Valores pendientes de validar
 - Las alturas reales de filas, botones e inputs y los paddings no se pudieron medir (las webs muestran maquetas de marketing). Los valores de §2.5 son una propuesta; valídalos con un prototipo.
