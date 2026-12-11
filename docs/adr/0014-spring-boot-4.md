@@ -18,15 +18,15 @@ El soporte gratuito de Spring Boot 3.5 acabó el 2026-06-30: desde entonces no r
 
 La opción 1, sin cambiar el comportamiento: mismo contrato HTTP, mismas llamadas a Gemini y mismo esquema. Java 21 se queda; Gradle subió aparte, a la 9.9.3 (PR #79).
 
-Se usan los starters nuevos (`webmvc`, `security-oauth2-resource-server`, `flyway` y sus variantes de test), no los «classic» ni `spring-boot-jackson2`: son puentes que Spring ya anuncia como temporales.
+Se usan los starters nuevos (`webmvc`, `security-oauth2-resource-server`, `flyway` y los de test de `webmvc` y `security`), no los «classic» ni `spring-boot-jackson2`: son puentes que Spring ya anuncia como temporales.
 
 Varias cosas compilaban y cambiaban el comportamiento sin avisar. Cada una tiene su test:
 
 | Cambio | Qué pasaba | Arreglo | Test |
 | --- | --- | --- | --- |
 | Spring AI 2 usa las opciones de la petición tal cual, sin mezclarlas con las configuradas | La temperatura pasaba de 0,2 a 0,7 | `LlamadaAGemini.opciones` parte de `chat.getOptions()` | `LlamadorGeminiTest.cadaLlamadaConservaLaTemperaturaConfigurada` |
-| `spring.ai.retry.max-attempts` cuenta reintentos, no intentos | Tres llamadas a Gemini en vez de dos | `max-attempts: 1` | `PerfilGeminiTest.unFalloTransitorioSeIntentaDosVecesEnTotal` |
-| Jackson 3 rechaza primitivos ausentes y texto detrás del JSON | Un comentario sin `interno` daba 422 y una respuesta de Gemini con texto detrás, 503 | `spring.jackson.use-jackson2-defaults: true` | `TicketHttpTest.unComentarioSinInternoEsPublico`, `RedactorSpringAiTest.toleraContenidoDetrasDelJson` |
+| `spring.ai.retry.max-attempts` cuenta reintentos, no intentos | Tres intentos en vez de dos ante un fallo transitorio | `max-attempts: 1` | `PerfilGeminiTest.unFalloTransitorioSeIntentaDosVecesEnTotal` |
+| Jackson 3 rechaza primitivos ausentes y texto detrás del JSON | Un comentario sin `interno` daba 422 y una respuesta de Gemini con texto detrás, 503 | `spring.jackson.use-jackson2-defaults: true` | `TicketHttpTest.unComentarioSinInternoEsPublico`, `PerfilGeminiTest.elMapperDeLaAplicacionToleraContenidoDetrasDelJson` |
 | `JsonNode.asString()` lanza una excepción con un nodo que no es escalar | Una cita mal formada tumbaba la sugerencia entera | Se comprueba `isString()` y se descarta la cita | `RedactorSpringAiTest.ignoraLasCitasQueNoSonTexto` |
 | Spring Security 7 publica `/.well-known/oauth-protected-resource` sin token y lo anuncia en `WWW-Authenticate` | Un endpoint público nuevo, que además declaraba soporte de certificados mTLS | `FiltroHttp` quita el filtro y vacía el anuncio | `SaludHttpTest.losMetadatosOauthNoSePublican`, `.unTokenInvalidoNoAnunciaMetadatosOauth` |
 
