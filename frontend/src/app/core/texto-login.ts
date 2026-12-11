@@ -4,7 +4,7 @@ export function textoDeLogin(fallo: unknown): string {
     case 'demasiados-intentos':
       return 'Demasiados intentos fallidos. Espera unos minutos e inténtalo de nuevo.';
     case 'no-autorizado':
-      return 'Email o contraseña incorrectos.';
+      return 'Esta cuenta de demostración no está disponible ahora mismo.';
     default:
       return 'No se pudo entrar, inténtalo de nuevo.';
   }

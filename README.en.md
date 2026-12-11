@@ -8,6 +8,12 @@ A multi-tenant B2B helpdesk for support teams, built solo as a portfolio project
 
 **Live demo:** https://resolvo-6lc.pages.dev (one click to sign in as Customer, Agent or Admin; the UI is in Spanish)
 
+**In 30 seconds:**
+
+- **Verifiable AI, not decoration.** RAG with citations and human approval, plus evals against the real model in CI: exact priority 96.9 %, category 100 %, recall@5 100 %.
+- **Secure multi-tenancy.** Per-organization isolation, prompt-injection defences, personal data masked before it reaches the model, rate limits and a daily AI budget.
+- **Architecture checked by machines.** Hexagonal with ArchUnit, mutation testing with PIT (80 % minimum, measured above 95 %), Testcontainers against real Postgres and a CI-protected `main`.
+
 ![Inbox grouped by SLA urgency next to the ticket detail, as an Agent](docs/img/bandeja.jpg)
 
 | Landing page | Assistant citing its source |
@@ -63,7 +69,11 @@ RESOLVO_JWT_SECRET=a-secret-of-at-least-32-bytes-xxxxxxxxxx backend/gradlew -p b
 cd frontend && npm install && npm start
 ```
 
-Without a Gemini key the app works the same and the AI endpoints answer `503`. To enable AI, set `SPRING_PROFILES_ACTIVE=gemini` and `RESOLVO_GEMINI_API_KEY`. Deployment details are in the [Spanish README](README.md#despliegue-neon--render--cloudflare-pages).
+Without a Gemini key the app works the same and the AI endpoints answer `503`. To enable AI, set `SPRING_PROFILES_ACTIVE=gemini` and `RESOLVO_GEMINI_API_KEY`. Model configuration and deployment (Neon, Render and Cloudflare Pages) are in [docs/despliegue.md](docs/despliegue.md), in Spanish.
+
+## Author
+
+Antonio David, backend and cloud developer. [Portfolio](https://admaal.com) · [LinkedIn](https://linkedin.com/in/admaal)
 
 ## License
 
