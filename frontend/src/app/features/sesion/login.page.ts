@@ -1,14 +1,12 @@
-import { Component, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { AccesosDemo, CONTRASENA_DEMO } from '../../core/accesos-demo';
-import { AuthService } from '../../core/auth.service';
-import { textoDeLogin } from '../../core/texto-login';
+import { Component, inject } from '@angular/core';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { AccesosDemo } from '../../core/accesos-demo';
 import { Icono } from '../../shared/icono';
 
+/** Adonde se llega sin sesión o al caducar: se entra con una cuenta de la demo y se vuelve a lo que se pedía. */
 @Component({
   selector: 'app-login',
-  imports: [FormsModule, RouterLink, AccesosDemo, Icono],
+  imports: [RouterLink, AccesosDemo, Icono],
   template: `
     <div class="acceso">
       <aside class="acceso-lateral">
@@ -28,49 +26,20 @@ import { Icono } from '../../shared/icono';
       </aside>
       <main class="acceso-principal">
         <a class="btn fantasma volver" routerLink="/"><rs-icono nombre="arrow-left" /> Volver al inicio</a>
-        <form class="acceso-form" (ngSubmit)="entrar()">
-          <h1>Inicia sesión</h1>
-          <p class="ayuda">Entra con tu cuenta o prueba la demo con un clic.</p>
-          <label>Email <input name="email" type="email" [(ngModel)]="email" autocomplete="username" required /></label>
-          <label>Contraseña <input name="contrasena" type="password" [(ngModel)]="contrasena" autocomplete="current-password" required /></label>
-          @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
-          <button class="btn primario grande" type="submit" [disabled]="entrando()">{{ entrando() ? 'Entrando…' : 'Entrar' }}</button>
-        </form>
         <div class="acceso-demo">
-          <p class="separador"><span>o usa la demostración</span></p>
-          <app-accesos-demo [destino]="destino()" />
-          <p class="ayuda">La contraseña de las cuentas demo es {{ contrasenaDemo }}.</p>
+          <h1>Elige cómo entrar</h1>
+          <p class="ayuda">Demostración con datos de ejemplo: sin registro y sin contraseñas.</p>
+          <app-accesos-demo [destino]="destino()" destacado="Agente" />
         </div>
       </main>
     </div>
   `,
 })
 export class LoginPage {
-  private readonly auth = inject(AuthService);
-  private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
-  protected readonly contrasenaDemo = CONTRASENA_DEMO;
-  email = 'cliente@acme.test';
-  contrasena = CONTRASENA_DEMO;
-  readonly error = signal('');
-  readonly entrando = signal(false);
 
   destino(): string {
     return rutaDeVuelta(this.route.snapshot.queryParamMap.get('volver'));
-  }
-
-  async entrar(): Promise<void> {
-    if (this.entrando()) return;
-    this.error.set('');
-    this.entrando.set(true);
-    try {
-      await this.auth.entrar(this.email, this.contrasena);
-      await this.router.navigateByUrl(this.destino());
-    } catch (fallo) {
-      this.error.set(textoDeLogin(fallo));
-    } finally {
-      this.entrando.set(false);
-    }
   }
 }
 

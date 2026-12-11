@@ -1,37 +1,39 @@
-/* Dirección «cálido editorial» (design §2): papel claro, serifa en titulares y terracota como único acento. */
+/* Dirección «rotulador» (design §2): tinta y grises fríos; el amarillo marca la fuente citada.
+   El contraste (4,5:1 en textos y chips) lo comprueba `src/identidad.spec.ts`. */
 :root, [data-theme="light"] {
   color-scheme: light;
-  --bg-0: #fbf8f3;         /* fondo de la app y del detalle */
-  --bg-1: #fffdf9;         /* paneles: lista, tarjetas */
-  --bg-2: #f6f0e6;         /* hover */
+  --marca: #ffdf3d;        /* logo y favicon: igual en los dos temas */
+  --on-marca: #15181c;
+  --bg-0: #f6f7f8;         /* fondo de la app y del detalle */
+  --bg-1: #ffffff;         /* paneles: lista, tarjetas */
+  --bg-2: #eff1f3;         /* hover */
   --bg-3: #ffffff;         /* inputs */
-  --bg-4: #f1eadf;         /* chips y botón secundario */
-  --bg-5: #ece3d5;         /* pulsado */
-  --bg-6: #2b2219;         /* tooltips y avisos */
-  --bg-sidebar: #f3eee5;
-  --border-1: #ebe3d6;
-  --border-2: #dfd3c1;
-  --border-3: #cdbea8;
-  --border-alpha: #3b2a1414;
-  --text-1: #231c15;
-  --text-2: #4a4037;
-  --text-3: #6a5e50;       /* mín. 4.67:1 sobre cualquier superficie y en chips */
-  --text-4: #a89b8b;
-  --accent: #a93f22;       /* texto y enlaces: 6.0:1 sobre --bg-1, 5.0:1 sobre --accent-tint */
-  --accent-hover: #8f3519;
-  --accent-tint: #f8e4d6;
-  --accent-solid: #c2552d; /* botón primario, texto #fff (4.9:1) */
+  --bg-4: #e9ecef;         /* chips y botón secundario */
+  --bg-5: #e2e6ea;         /* pulsado y fila activa */
+  --bg-6: #1b1f24;         /* tooltips y avisos */
+  --bg-sidebar: #eceff1;
+  --border-1: #e1e5e9;
+  --border-2: #cfd5db;
+  --border-3: #b3bcc5;
+  --border-alpha: #15181c14;
+  --text-1: #15181c;
+  --text-2: #3b434c;
+  --text-3: #535c66;
+  --text-4: #97a1ab;       /* solo decorativo */
+  --accent: #15181c;       /* texto y enlaces: tinta, siempre con subrayado u otra señal */
+  --accent-hover: #363e47;
+  --accent-tint: #ffe873;  /* el subrayador: cita y foco */
+  --accent-solid: #15181c; /* botón primario */
   --on-accent: #ffffff;
-  --red: #ad301e;
-  --orange: #904d05;
-  --yellow: #755a00;
-  --green: #376a34;
-  --blue: #2d628a;
-  --teal: #1f7a72;
+  --red: #aa241c;
+  --orange: #8c4900;
+  --violet: #6a3fb5;
+  --green: #1e6738;
+  --blue: #1e5ba1;
 
-  --shadow-low: 0 1px 0 #3b2a140d, 0 1px 3px #3b2a1414;
-  --shadow-medium: 0 1px 0 #3b2a140a, 0 8px 22px -10px #6b4a1f40;
-  --shadow-high: 0 18px 44px -16px #6b4a1f52;
+  --shadow-low: 0 1px 2px #15181c14;
+  --shadow-medium: 0 1px 0 #15181c0a, 0 8px 22px -10px #15181c33;
+  --shadow-high: 0 18px 44px -16px #15181c47;
 }
 
 :root {
@@ -48,11 +50,11 @@
   --space-8: 2rem;
   --space-10: 2.5rem;
   --space-12: 3rem;
-  --radius-xs: 0.3125rem;
-  --radius-sm: 0.5rem;
-  --radius-md: 0.625rem;
-  --radius-lg: 0.875rem;
-  --radius-xl: 1.125rem;
+  --radius-xs: 0.25rem;
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.625rem;
+  --radius-xl: 0.75rem;
   --radius-pill: 9999px;
   --fs-micro: 0.75rem;
   --fs-mini: 0.8125rem;
@@ -78,8 +80,8 @@
   --dur-slow: 250ms;
   --ease-out-quad: cubic-bezier(0.25, 0.46, 0.45, 0.94);
   --ease-out-quint: cubic-bezier(0.23, 1, 0.32, 1);
-  --font-ui: "Instrument Sans", system-ui, sans-serif;
-  --font-display: "Fraunces", Georgia, serif;
+  --font-ui: "Schibsted Grotesk", system-ui, sans-serif;
+  --font-display: var(--font-ui);
   --font-mono: "Geist Mono", ui-monospace, monospace;
 }
 
