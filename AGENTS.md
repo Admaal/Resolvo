@@ -77,7 +77,6 @@ Repetir la medición: `powershell -NoProfile -File scripts/medir-bucle.ps1`. Las
 
 **Pendiente a mano**
 - **Health check en Render:** poner `/api/salud` en Settings, Health Checks (el MCP no puede). Sin él, el borde de Render da 502 pasajeros durante el cambio de instancia.
-- **CodeQL:** activar en GitHub, Settings, Code security, «Default setup».
 - **La demo en móvil:** sin comprobar a mano, solo con tests.
 
 **Despliegue y operación**
