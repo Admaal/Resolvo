@@ -766,19 +766,15 @@
   .acceso-principal { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-6); padding: var(--space-8) var(--space-6); }
   .acceso-principal > * { inline-size: min(100%, 26rem); box-sizing: border-box; }
   .acceso-principal > .volver { justify-content: flex-start; padding-inline: 0; inline-size: min(100%, 26rem); align-self: center; }
-  .acceso-form { display: flex; flex-direction: column; gap: var(--space-3); }
-  .acceso-form h1 { margin: 0; }
-  .acceso-form > p { margin: 0; }
   .acceso-demo { display: flex; flex-direction: column; gap: var(--space-3); }
-  .acceso-demo .ayuda, .acceso-demo .error { margin: 0; }
+  .acceso-demo h1, .acceso-demo .ayuda { margin: 0; text-wrap: balance; }
+  .acceso-demo .error { margin: var(--space-3) 0 0; }
   .acceso-demo .accesos-demo { grid-template-columns: minmax(0, 1fr); }
   .acceso-demo .accesos-demo .acceso-btn { flex-direction: row; align-items: center; justify-content: space-between; gap: var(--space-3); }
   @media (max-width: 30em) { .acceso-demo .accesos-demo .acceso-btn { flex-direction: column; align-items: flex-start; gap: var(--space-1); } }
-  .separador { display: flex; align-items: center; gap: var(--space-3); margin: 0; color: var(--text-3); font-size: var(--fs-mini); }
-  .separador::before, .separador::after { content: ""; flex: 1; block-size: 1px; background: var(--border-1); }
 
   @media (max-width: 60em) {
-    .acceso { grid-template-columns: minmax(0, 1fr); }
+    .acceso { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
     .acceso-lateral { padding: var(--space-4); border-inline-end: 0; border-block-end: 1px solid var(--border-1); }
     .acceso-pitch, .acceso-lateral > .ayuda { display: none; }
     .acceso-principal { justify-content: flex-start; }
