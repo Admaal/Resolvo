@@ -181,3 +181,8 @@ La IA es un perfil: sin `gemini` no se carga ninguna autoconfiguración de Sprin
   - **Gates:** 637 tests en 140-150 s y mutación al 97 % en 51 s, ya con Gradle 9.9.3.
   - **Evals contra Gemini real** (run 48805518681): todos los umbrales cumplidos. Categoría 100 %, prioridad 91,2 %, recall@5 100 %, cita de la fuente 96,9 %, 492 tokens por llamada y p95 de 10,1 s. Los tokens y el caso r25 (0,291) salen como con la versión anterior. En el log aparece un aviso nuevo de OkHttp, una conexión sin cerrar tras un corte por tiempo: no se reprodujo en local con ninguna de las dos versiones del SDK.
   - **Verificador:** APTO. Detectó que el test de texto detrás del JSON no usaba el mapper de la aplicación; ahora lo hace `PerfilGeminiTest`, que falla si se quita la propiedad.
+- Spring Boot 4.2 en Render (2026-12-11, PR #98): fusionado a las 17:31 UTC con los siete checks en verde y en vivo a las 17:34 (`86ef86e`).
+  - **Arranque** (`Started ResolvoApplication` en los logs): 35,2 y 36,0 s. Los trece con la 3.5.16, desde las 12:00 UTC de ese día, fueron de 35,5 a 44,1 s.
+  - **Neon:** Flyway 12 valida V1 a V15 y ya no avisa de que PostgreSQL 18 es más nuevo que lo que tiene probado.
+  - **Gemini:** los tres modelos «flash-lite» contestan al sondeo en unos 5 s; los grandes agotan los 15 s, como con la versión anterior. El aviso de OkHttp de los evals no aparece en los logs.
+  - **Sin comprobar:** una sugerencia de IA con sesión iniciada en la demo.
