@@ -45,7 +45,7 @@ Fuera de la fase 1:
 
 ## Decisiones técnicas
 
-- [ADR-0001](adr/0001-lenguaje-framework.md): Java 21 + Spring Boot 3.5.x.
+- [ADR-0001](adr/0001-lenguaje-framework.md): Java 21 + Spring Boot.
 - [ADR-0002](adr/0002-arquitectura.md): monolito modular hexagonal con ArchUnit.
 - [ADR-0003](adr/0003-datos-migraciones.md): Postgres + pgvector, Flyway desde V1 y `ddl-auto=validate`.
 - [ADR-0004](adr/0004-frontend.md): Angular standalone con controles nativos y estilos propios (Material se retiró el 2026-11-26). El diseño visual de la web sale de [design.md](design.md).
@@ -58,10 +58,10 @@ Fuera de la fase 1:
 - [ADR-0011](adr/0011-evals.md): evals de IA contra Gemini real, en un job aparte y fuera del gate obligatorio.
 - [ADR-0012](adr/0012-metricas-ia.md): métricas de la IA en Postgres, endpoint para ADMIN y coste a precio de lista con tarifas citadas.
 - [ADR-0013](adr/0013-seguridad-ia.md): seguridad de la IA (inyección, PII), límites de uso y presupuesto diario por organización.
+- [ADR-0014](adr/0014-spring-boot-4.md): Spring Boot 4.2 y Spring AI 2.1, sin cambiar el comportamiento; fija las versiones vigentes.
 
 ## Preguntas abiertas
 
-- Versión exacta de Spring Boot 3.5.x y de Spring AI: Spring Boot queda fijado en 3.5.16 al crear el esqueleto; la versión de Spring AI se fija al añadir el primer adapter de LLM.
 - Cuotas reales de Gemini y del free tier de Neon y Render: se anotan con fecha antes de la fase 2.
 - Latencia de las llamadas a Gemini: el p95 de los evals oscila entre 8,6 y 12,7 s; el umbral se relajó de 8 a 15 s (ADR-0011). Falta bajarla de verdad si molesta en la demo.
 
