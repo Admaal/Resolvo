@@ -1,8 +1,8 @@
 import { Component, computed, input } from '@angular/core';
 
 /** Medidas en píxeles CSS de cada captura, tal como las escribe `npm run capturas`. */
-const MEDIDAS = {
-  asistente: { ancho: 628, alto: 486, movil: { ancho: 358, alto: 573 } },
+export const MEDIDAS = {
+  asistente: { ancho: 628, alto: 510, movil: { ancho: 358, alto: 625 } },
   bandeja: { ancho: 1280, alto: 720, movil: { ancho: 390, alto: 720 } },
   cliente: { ancho: 390, alto: 499, movil: null },
 };

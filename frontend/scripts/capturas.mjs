@@ -19,18 +19,18 @@ const AGENTE = { id: 'u-agente', email: 'agente@acme.test', rol: 'AGENTE' };
 const CLIENTE = { id: 'u-cliente', email: 'cliente@acme.test', rol: 'CLIENTE' };
 const CATEGORIAS = [{ id: 'c-incidencia', nombre: 'Incidencia' }];
 
-// El texto sale de los artículos de la semilla (V5__semilla_articulos.sql), con sus tildes.
+// El texto sale de los artículos de la semilla, con sus tildes. Este lo corrigió V9: hay que seguir la última versión.
 const ARTICULO = {
   id: 'a-sesion',
   titulo: 'Errores al iniciar sesión en el panel',
   cuerpo:
     'Si el panel devuelve un error al entrar, cierra todas las pestañas, borra las cookies del sitio y vuelve a intentarlo. ' +
-    'Tras cinco intentos fallidos seguidos la cuenta se bloquea unos minutos. ' +
+    'Tras cinco intentos fallidos en 15 minutos el panel deja de aceptar nuevos intentos durante un rato y te indica cuánto esperar; la cuenta no se bloquea. ' +
     'Si el error persiste, abre un ticket indicando la hora exacta y el navegador.',
 };
 const BORRADOR =
   'Hola. Cierra todas las pestañas del panel, borra las cookies del sitio y vuelve a entrar. ' +
-  'Si has fallado cinco veces seguidas, la cuenta se bloquea unos minutos. ' +
+  'Si has fallado cinco veces en 15 minutos, espera lo que te indique el panel: tu cuenta no está bloqueada. ' +
   'Si el error sigue, dinos la hora exacta y el navegador que usas.';
 
 const ticket = (codigo, asunto, estado, prioridad, abierto, vence, asignadoId = null) => ({
