@@ -12,7 +12,7 @@ La demo corre en https://resolvo-6lc.pages.dev: SPA en Cloudflare Pages con una 
 
 Antes de tocar nada:
 
-- **IA como perfil:** sin `gemini` no se carga Spring AI y los endpoints de IA responden 503 (ADR-0006). Embeddings `gemini-embedding-001` a 768 (ADR-0007).
+- **IA como perfil:** sin `gemini` no se carga Spring AI y los endpoints de IA responden 503 (ADR-0006). Spring AI 2 no mezcla las opciones de la petición con las configuradas: se parte de `chat.getOptions()` (ADR-0014). Embeddings `gemini-embedding-001` a 768 (ADR-0007).
 - **Evals:** `backend\gradlew.bat -p backend evals` y [evals.yml](.github/workflows/evals.yml) llaman a Gemini real y **no forman parte** de `Gate obligatorio` (ADR-0011). Necesitan `RESOLVO_GEMINI_API_KEY`; en local no suele estar: `gh workflow run evals.yml --ref <rama>`.
 - **Eventos:** outbox en Postgres e idempotencia por consumidor (ADR-0008). Métricas de la IA en `GET /api/metricas/ia`, solo ADMIN (ADR-0012).
 - **Límites y presupuesto:** seguridad de la IA, límites de uso y presupuesto diario por organización en ADR-0013. Los límites viven en Postgres (`limite_marca`): IA, login, comentarios y altas de ticket (20 por usuario y hora). La IP real del cliente llega en `X-Cliente-Ip`, firmada con `PROXY_CLAVE` (Pages) = `RESOLVO_PROXY_CLAVE` (Render).
@@ -23,7 +23,7 @@ Antes de tocar nada:
 
 ## Stack
 
-- Java 21 LTS con Spring Boot 3.5.16 (ADR-0001). Gradle wrapper 9.3.1 en `backend/`, un único módulo, paquete base `com.admaal.resolvo`.
+- Java 21 LTS con Spring Boot 4.2.0 y Spring AI 2.1.0 (ADR-0001, ADR-0014). Gradle wrapper 9.3.1 en `backend/`, un único módulo, paquete base `com.admaal.resolvo`.
 - Tests: `backend\gradlew.bat -p backend test` (JUnit 5 + AssertJ + ArchUnit). El tag `full` marca lo que arranca Spring o Docker y queda fuera del bucle rápido.
 - Dominio: `backend/src/main/java/com/admaal/resolvo/domain/` (sin Spring, sin JPA, sin Spring AI).
 - Casos de uso: `backend/src/main/java/com/admaal/resolvo/application/` (solo `domain` y sus puertos).
@@ -58,7 +58,7 @@ Cada principio tiene una comprobación mecánica. Un principio sin comprobación
 ### Presupuestos de feedback
 
 - **Bucle rápido** (ruta de arquitectura, lint más tests): **1,8 s en caliente**, unos 7 s en frío.
-- **Gate `full` en frío:** unos **190 s** (136 s de tests y 54 s de mutación, medido el 2026-11-30), con techo de 300 s. Vigilar si los tests `full` crecen; limitan Hikari a 3 conexiones.
+- **Gate `full` en frío:** unos **200 s** (150 s de tests y 51 s de mutación, medido el 2026-12-11), con techo de 300 s. Vigilar si los tests `full` crecen; limitan Hikari a 3 conexiones.
 - **Frontend** (`ng test`): unos 5 s.
 
 Repetir la medición: `powershell -NoProfile -File scripts/medir-bucle.ps1`. Las cifras de cada medición, en la bitácora.
@@ -86,7 +86,7 @@ Repetir la medición: `powershell -NoProfile -File scripts/medir-bucle.ps1`. Las
 
 **Despliegue y operación**
 - **Cloudflare Pages no está conectado a Git.** Un merge a `main` despliega la API en Render; la SPA la sube [despliegue.yml](.github/workflows/despliegue.yml) cuando cambia `frontend/` o el propio workflow. La API de Cloudflare ha fallado alguna vez con `code: 10500`: se relanza el run. A mano, desde `frontend/`: `npm run build && npx wrangler pages deploy --project-name resolvo --branch main`, con `wrangler login`.
-- **Arranque en Render:** unos 35-40 s con Spring AI, más lo que tarde el contenedor en despertar. Lo cubre el aviso de la SPA.
+- **Arranque en Render:** unos 35-40 s con Spring AI, más lo que tarde el contenedor en despertar. Lo cubre el aviso de la SPA. Con Spring Boot 4.2 solo está medido en Docker local: alrededor de 1 s más (ADR-0014).
 - **Chunks perdidos:** una pestaña abierta con el despliegue anterior pide chunks que ya no existen. La SPA recarga una vez (`core/recarga-chunks.ts`).
 - **Eventos con Render dormido:** el procesador solo corre dentro de la API, así que los eventos pendientes esperan al siguiente arranque. Es un riesgo aceptado. Una fila `FALLIDO` se reactiva cada hora, hasta tres rondas. Revertir el código con eventos `COMENTARIO_MODERADO` pendientes rompería la lectura por tipo desconocido.
 - **Cuotas:** Neon Free (el periodo se reinicia el día 1), Render Free con una instancia y Gemini en el nivel gratuito del proyecto `Proptech` de AI Studio, compartido si ese proyecto se usa para otra cosa.

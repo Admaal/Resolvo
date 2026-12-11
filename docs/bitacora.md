@@ -169,3 +169,10 @@ La IA es un perfil: sin `gemini` no se carga ninguna autoconfiguración de Sprin
 - Portada, identidad y login en la demo (2026-12-11, PR #94): fusionado con los cinco checks en verde; la SPA se desplegó sola y la CI de `main` pasó después.
   - **Comprobado en la demo, a 1280 y 375 px:** las tres capturas y la fuente cargan, `/tickets` sin sesión lleva al login sin campos, «Entrar como Agente» abre la bandeja y la sesión aguanta al recargar. En la consola solo sale el 401 esperado cuando aún no hay sesión.
   - **`docs/img/asistente.jpg` repetida** en la demo como Agente, sin escribir nada: enseña la clasificación y el borrador reales de RS-1, que siguen pendientes.
+- Spring Boot 4.2.0 y Spring AI 2.1.0 (2026-12-11, rama `feature/spring-boot-4`): suben juntos desde la 3.5.16 y la 1.1.8, sin cambiar el comportamiento. Decisión y tabla de cambios en [ADR-0014](adr/0014-spring-boot-4.md).
+  - **RED:** tres tests de contrato JSON se escribieron y pasaron con Boot 3.5. Con las versiones nuevas y antes de los arreglos, 5 de 633 en rojo: esos tres, la temperatura («expected 0.2 but was 0.7») y los reintentos (3 llamadas en vez de 2). Después, otros dos en `SaludHttpTest` (200 en vez de 401 en `/.well-known/oauth-protected-resource`).
+  - **Contrato:** las dos imágenes contestan lo mismo a 22 peticiones de prueba (estado y cuerpo, más las cabeceras del login y de los 401), salvo `resource_metadata` en `WWW-Authenticate`, que Security 7.2 no deja quitar y se envía vacío. Así se encontró el endpoint de metadatos OAuth, que los tests no veían.
+  - **Base existente:** Flyway 12 valida V1 a V15 sobre una base migrada por la imagen anterior, y esta vuelve a arrancar después.
+  - **Propiedades:** `spring-boot-properties-migrator`, añadido solo para la prueba, no encontró ninguna del proyecto renombrada ni retirada.
+  - **Arranque en Docker local** (512 MB, 0,1 CPU): 37,1 s frente a 36,0 s; memoria, 203 MiB frente a 184. CDS sirve el 96 % de las clases en las dos. Falta medirlo en Render.
+  - **Gates:** 635 tests en 150 s y mutación al 97 % en 51 s.
