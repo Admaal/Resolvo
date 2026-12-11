@@ -117,6 +117,22 @@ class TicketHttpTest {
   }
 
   @Test
+  void unComentarioSinInternoEsPublico() throws Exception {
+    String cliente = token("cliente@acme.test");
+    String ticket = crear(cliente, "MEDIA", "Sin el campo interno");
+
+    mvc.perform(
+            post("/api/tickets/" + ticket + "/comentarios")
+                .header("Authorization", "Bearer " + cliente)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"cuerpo\":\"hola\"}"))
+        .andExpect(status().isOk());
+
+    mvc.perform(get("/api/tickets/" + ticket).header("Authorization", "Bearer " + cliente))
+        .andExpect(jsonPath("$.comentarios[0].interno").value(false));
+  }
+
+  @Test
   void listaFiltradaYPaginada() throws Exception {
     String agente = token("agente@acme.test");
     String alta = crear(agente, "URGENTE", "Caida total");

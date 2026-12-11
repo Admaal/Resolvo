@@ -117,6 +117,22 @@ class RedactorSpringAiTest {
   }
 
   @Test
+  void ignoraLasCitasQueNoSonTexto() {
+    String json =
+        "{\"respuesta\":\"Hola\",\"citas\":[{\"id\":\"1\"},[\"2\"],null,3,\""
+            + fragmento.id().valor()
+            + "\"]}";
+
+    assertThat(redactarCon(json).citas()).containsExactly(fragmento.id());
+  }
+
+  @Test
+  void toleraContenidoDetrasDelJson() {
+    assertThat(redactarCon("{\"respuesta\":\"Hola\"}\n{\"nota\":\"sobra\"}").texto())
+        .isEqualTo("Hola");
+  }
+
+  @Test
   void sinCitasEsValido() {
     assertThat(redactarCon("{\"respuesta\":\"Hola\"}").citas()).isEmpty();
   }
