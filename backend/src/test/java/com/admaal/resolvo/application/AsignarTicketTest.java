@@ -11,6 +11,7 @@ import com.admaal.resolvo.domain.OrganizacionId;
 import com.admaal.resolvo.domain.Prioridad;
 import com.admaal.resolvo.domain.Prohibido;
 import com.admaal.resolvo.domain.Rol;
+import com.admaal.resolvo.domain.TextoInvalido;
 import com.admaal.resolvo.domain.Ticket;
 import com.admaal.resolvo.domain.Usuario;
 import com.admaal.resolvo.domain.UsuarioId;
@@ -86,6 +87,23 @@ class AsignarTicketTest {
                 new AsignarTicket(tickets, usuarios)
                     .ejecutar(organizacion, ticket.id(), ajeno, autor, Rol.ADMIN))
         .isInstanceOf(NoEncontrado.class);
+  }
+
+  @Test
+  void sinDestinoEsInvalidoParaElEquipoYNoCambiaElTicket() {
+    RepositorioEnMemoria tickets = new RepositorioEnMemoria();
+    Ticket ticket = Banco.abrir(tickets, organizacion, autor, Prioridad.MEDIA, ahora);
+    int guardados = tickets.vecesGuardado();
+    AsignarTicket caso = new AsignarTicket(tickets, new UsuariosEnMemoria());
+
+    for (Rol rol : new Rol[] {Rol.AGENTE, Rol.ADMIN}) {
+      assertThatThrownBy(() -> caso.ejecutar(organizacion, ticket.id(), null, autor, rol))
+          .isInstanceOf(TextoInvalido.class);
+    }
+    assertThatThrownBy(() -> caso.ejecutar(organizacion, ticket.id(), null, autor, Rol.CLIENTE))
+        .isInstanceOf(Prohibido.class);
+    assertThat(ticket.asignadoId()).isNull();
+    assertThat(tickets.vecesGuardado()).isEqualTo(guardados);
   }
 
   private static Usuario agente(OrganizacionId organizacion) {

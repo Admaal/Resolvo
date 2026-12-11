@@ -3,6 +3,7 @@ package com.admaal.resolvo.application;
 import com.admaal.resolvo.domain.NoEncontrado;
 import com.admaal.resolvo.domain.OrganizacionId;
 import com.admaal.resolvo.domain.Rol;
+import com.admaal.resolvo.domain.TextoInvalido;
 import com.admaal.resolvo.domain.Ticket;
 import com.admaal.resolvo.domain.TicketId;
 import com.admaal.resolvo.domain.Usuario;
@@ -30,6 +31,9 @@ public final class AsignarTicket {
             .filter(visible -> visible.visiblePara(solicitante, actor))
             .orElseThrow(NoEncontrado::new);
     if (actor != Rol.CLIENTE) {
+      if (asignadoId == null) {
+        throw new TextoInvalido();
+      }
       Usuario destino = usuarios.porId(asignadoId).orElseThrow(NoEncontrado::new);
       if (!destino.organizacionId().equals(organizacionId)
           || (destino.rol() != Rol.AGENTE && destino.rol() != Rol.ADMIN)) {

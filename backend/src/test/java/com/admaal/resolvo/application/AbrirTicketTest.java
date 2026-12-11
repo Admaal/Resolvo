@@ -1,6 +1,7 @@
 package com.admaal.resolvo.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.admaal.resolvo.domain.Categoria;
 import com.admaal.resolvo.domain.CategoriaId;
@@ -8,6 +9,7 @@ import com.admaal.resolvo.domain.EstadoTicket;
 import com.admaal.resolvo.domain.OrganizacionId;
 import com.admaal.resolvo.domain.Prioridad;
 import com.admaal.resolvo.domain.Rol;
+import com.admaal.resolvo.domain.TextoInvalido;
 import com.admaal.resolvo.domain.Ticket;
 import com.admaal.resolvo.domain.TicketId;
 import com.admaal.resolvo.domain.UsuarioId;
@@ -72,6 +74,31 @@ class AbrirTicketTest {
             .ejecutar(comando(Prioridad.BAJA, "Asunto valido", "Cuerpo valido"));
 
     assertThat(ticket.codigo()).isEqualTo("RS-15");
+  }
+
+  @Test
+  void sinCategoriaOSinPrioridadEsInvalidoYNoGuardaNada() {
+    var tickets = new TicketsEnMemoria();
+    var caso = caso(tickets, "RS-1", "Incidencia");
+
+    assertThatThrownBy(() -> caso.ejecutar(comando(null, Prioridad.MEDIA)))
+        .isInstanceOf(TextoInvalido.class);
+    assertThatThrownBy(() -> caso.ejecutar(comando(new CategoriaId(null), Prioridad.MEDIA)))
+        .isInstanceOf(TextoInvalido.class);
+    assertThatThrownBy(() -> caso.ejecutar(comando(categoriaId, null)))
+        .isInstanceOf(TextoInvalido.class);
+    assertThat(tickets.deLaOrganizacion(organizacion)).isEmpty();
+  }
+
+  private AbrirTicketComando comando(CategoriaId categoria, Prioridad prioridad) {
+    return new AbrirTicketComando(
+        organizacion,
+        new UsuarioId(UUID.randomUUID()),
+        Rol.CLIENTE,
+        categoria,
+        prioridad,
+        "Asunto valido",
+        "Cuerpo valido");
   }
 
   private AbrirTicket caso(TicketsEnMemoria tickets, String codigo, String categoria) {
