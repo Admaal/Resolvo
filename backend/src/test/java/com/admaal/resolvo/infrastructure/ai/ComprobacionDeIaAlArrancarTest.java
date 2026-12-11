@@ -6,7 +6,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -21,7 +20,7 @@ class ComprobacionDeIaAlArrancarTest {
 
   private final ChatModel chat = mock(ChatModel.class);
   private final RedactorSpringAi redactor =
-      new RedactorSpringAi(chat, new ObjectMapper(), List.of("a", "b"), Duration.ofSeconds(5));
+      new RedactorSpringAi(chat, JsonDePrueba.JSON, List.of("a", "b"), Duration.ofSeconds(5));
 
   @Test
   void conIaDisponibleSondeaCadaModeloConUnaLlamadaMinimaYNoFalla() {

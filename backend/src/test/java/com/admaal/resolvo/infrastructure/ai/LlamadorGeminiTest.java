@@ -341,6 +341,21 @@ class LlamadorGeminiTest {
   }
 
   @Test
+  void cadaLlamadaConservaLaTemperaturaConfigurada() {
+    when(chat.call(any(Prompt.class))).thenReturn(conUso("ok", 1, 1));
+    when(chat.getOptions())
+        .thenReturn(
+            GoogleGenAiChatOptions.builder().model("el-configurado").temperature(0.2).build());
+
+    llamador("modelo-x").llamar("hola");
+
+    org.mockito.ArgumentCaptor<Prompt> enviado = org.mockito.ArgumentCaptor.forClass(Prompt.class);
+    org.mockito.Mockito.verify(chat).call(enviado.capture());
+    assertThat(enviado.getValue().getOptions().getTemperature()).isEqualTo(0.2);
+    assertThat(modeloDe(enviado.getValue())).isEqualTo("modelo-x");
+  }
+
+  @Test
   void unNivelDeRazonamientoDesconocidoNoArranca() {
     org.assertj.core.api.Assertions.assertThatThrownBy(
             () -> new LlamadorGemini(chat, List.of("modelo-x"), Duration.ofSeconds(5), 1, "mucho"))
