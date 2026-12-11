@@ -154,3 +154,8 @@ La IA es un perfil: sin `gemini` no se carga ninguna autoconfiguración de Sprin
   - El aviso de servidor dormido, inyectado a mano para medirlo, sale con texto `#231c15` sobre beige claro en el tema claro y `#f6efe4` sobre marrón oscuro en el oscuro.
   - «Entrar como Agente» abre la bandeja y, al recargar `/tickets`, `POST /api/sesion/refresh` da 200 y la sesión sigue: la cookie de refresh funciona por HTTPS con la API nueva. El atributo `Secure` no se vio directamente (la cookie es `HttpOnly`).
   - Sin comprobar en móvil.
+- Portada rediseñada (2026-12-11, rama `feature/portada`), a partir de una auditoría con la skill Hallmark. Se quedan la paleta, las fuentes y los enlaces.
+  - **Qué cambia:** fuera la etiqueta, la maqueta dibujada, las tres tarjetas y «Cómo funciona»; entran tres capturas de la aplicación real (`frontend/scripts/capturas.mjs`). «Entrar como Agente» es el único botón primario. El texto baja de 299 a 142 palabras.
+  - **Fallos corregidos:** la maqueta contestaba a un ticket distinto del seleccionado, el panel de IA no salía en móvil, un acceso quedaba 8 px más abajo que los otros y el aviso de servidor dormido tocaba el borde derecho a 375 px (le faltaba `box-sizing: border-box`).
+  - **RED:** 14 tests en rojo antes del código (`inicio.page.spec.ts`, `accesos-demo.spec.ts`, `capturas.spec.ts`); después, 263 en verde.
+  - **Hallmark:** de 2 FAIL y 6 REFLEX a 1 FAIL y 5 REFLEX. Lo que queda se acepta: 101 palabras en la primera pantalla y botones de más de 52 px, porque se conserva la descripción de cada rol, y sus medidas de secciones y títulos para webs de marketing.

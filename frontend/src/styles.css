@@ -105,7 +105,8 @@
     inset-block-end: var(--space-4);
     inset-inline-start: var(--space-4);
     z-index: 50;
-    max-inline-size: min(26rem, calc(100vw - 2 * var(--space-4)));
+    box-sizing: border-box;
+    max-inline-size: min(28rem, calc(100vw - 2 * var(--space-4)));
     padding: var(--space-3) var(--space-4);
     /* Superficie del tema teñida de ámbar: --text-1 contrasta en claro y en oscuro (--bg-6 es oscuro en el tema claro) */
     background: color-mix(in srgb, var(--orange) var(--tint), var(--bg-1));
@@ -705,87 +706,48 @@
   .accesos-demo .acceso-btn {
     flex-direction: column;
     align-items: flex-start;
+    justify-content: flex-start;
     gap: var(--space-1);
     padding: var(--space-3);
     white-space: normal;
     text-align: start;
     line-height: 1.3;
   }
-  .accesos-demo .acceso-btn small { color: var(--text-3); font-size: var(--fs-mini); font-weight: 400; }
+  .accesos-demo .acceso-btn small { color: var(--text-3); font-size: var(--fs-mini); font-weight: 400; text-wrap: balance; }
+  .accesos-demo .acceso-btn.primario small { color: inherit; }
 
   /* Pantalla de inicio */
   .inicio { max-inline-size: 72rem; margin-inline: auto; padding-inline: var(--space-6); }
   .inicio-cabecera { display: flex; align-items: center; justify-content: space-between; min-block-size: var(--h-header); padding-block: var(--space-4); }
   .inicio-acciones { display: flex; align-items: center; gap: var(--space-2); }
-  .heroe { padding-block: var(--space-12) var(--space-8); text-align: center; }
-  .heroe .etiqueta {
-    display: inline-flex;
+  .heroe {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    gap: var(--space-12);
     align-items: center;
-    gap: var(--space-1_5);
-    margin-block-end: var(--space-4);
-    padding: var(--space-1) var(--space-3);
-    background: var(--accent-tint);
-    border-radius: var(--radius-pill);
-    color: var(--accent);
-    font-size: var(--fs-mini);
-    font-weight: 500;
+    padding-block: var(--space-12);
   }
   .heroe h1 {
-    max-inline-size: 22ch;
-    margin: 0 auto var(--space-4);
-    font-size: clamp(2rem, 1rem + 4vw, 3.25rem);
-    line-height: 1.1;
+    margin: 0 0 var(--space-4);
+    font-size: clamp(2.25rem, 1.25rem + 3.4vw, 3.5rem);
+    line-height: 1.05;
     letter-spacing: -0.03em;
+    overflow-wrap: break-word;
   }
-  .heroe .lead { max-inline-size: 40rem; margin: 0 auto var(--space-6); font-size: var(--fs-regular); line-height: 1.6; color: var(--text-2); }
-  .heroe .cta { max-inline-size: 40rem; margin-inline: auto; }
-  .heroe .cta .ayuda { margin: var(--space-3) 0 0; }
+  .heroe .lead { max-inline-size: 28rem; margin: 0 0 var(--space-6); font-size: var(--fs-large); line-height: 1.5; color: var(--text-2); text-wrap: pretty; }
+  .heroe .ayuda { margin: var(--space-3) 0 0; text-wrap: balance; }
+  /* El acceso destacado ocupa la fila; los otros dos van debajo. */
+  .heroe .accesos-demo { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .heroe .accesos-demo .primario { grid-column: 1 / -1; }
 
-  .maqueta {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    margin: var(--space-12) auto 0;
-    max-inline-size: 52rem;
-    background: var(--bg-1);
-    border: 1px solid var(--border-2);
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-high);
-    text-align: start;
-    overflow: hidden;
-    user-select: none;
-  }
-  .maqueta-lista { border-inline-end: 1px solid var(--border-1); }
-  .maqueta-ia { padding: var(--space-4); background: var(--bg-2); display: flex; flex-direction: column; gap: var(--space-2); }
-  .maqueta-titulo { display: flex; align-items: center; gap: var(--space-1_5); margin: 0; padding: var(--space-3) var(--space-4); border-block-end: 1px solid var(--border-1); font-weight: 600; }
-  .maqueta-ia .maqueta-titulo { padding: 0 0 var(--space-2); border: 0; color: var(--ai); }
-  .maqueta-grupo { display: flex; align-items: center; gap: var(--space-1_5); padding: var(--space-1_5) var(--space-4); border-block-end: 1px solid var(--border-1); font-size: var(--fs-mini); font-weight: 600; color: var(--text-2); }
-  .maqueta-grupo span { color: var(--text-3); font-weight: 400; }
-  .maqueta-fila { display: flex; padding: var(--space-3) var(--space-4); border-block-end: 1px solid var(--border-1); }
-  .maqueta-fila.activa { background: var(--bg-5); }
-  .maqueta-borrador { margin: 0; padding: var(--space-3); background: var(--bg-1); border: 1px solid var(--border-2); border-radius: var(--radius-md); color: var(--text-2); }
-  .maqueta-ia p { margin: 0; }
-  .maqueta-botones { display: flex; gap: var(--space-2); }
-  /* En pantallas estrechas la maqueta enseña solo la bandeja: dos columnas no caben sin cortar. */
-  /* En la portada, los tres accesos van en fila o en columna, nunca dos arriba y uno suelto. */
-  .heroe .accesos-demo { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  @media (max-width: 40rem) {
-    .heroe .accesos-demo { grid-template-columns: minmax(0, 1fr); }
-    .maqueta { grid-template-columns: minmax(0, 1fr); }
-    .maqueta-lista { border-inline-end: 0; }
-    .maqueta-ia { display: none; }
-  }
+  .captura { display: block; border: 1px solid var(--border-2); border-radius: var(--radius-xl); box-shadow: var(--shadow-medium); overflow: hidden; }
+  .captura img { display: block; inline-size: 100%; block-size: auto; }
 
-  .valor { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: var(--space-4); padding-block: var(--space-8); }
-  .valor article { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-4); background: var(--bg-1); border: 1px solid var(--border-1); border-radius: var(--radius-md); }
-  .valor article rs-icono { color: var(--accent); }
-  .valor h3 { font-size: var(--fs-regular); }
-  .valor p { margin: 0; color: var(--text-2); }
-
-  .pasos { padding-block: var(--space-8); max-inline-size: 44rem; margin-inline: auto; }
-  .pasos h2 { font-size: var(--fs-title2); margin-block-end: var(--space-4); text-align: center; }
-  .pasos ol { display: flex; flex-direction: column; gap: var(--space-3); }
-  .pasos li { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); background: var(--bg-1); border: 1px solid var(--border-1); border-radius: var(--radius-md); }
-  .pasos li b { display: grid; place-items: center; flex: none; inline-size: 1.75rem; block-size: 1.75rem; border-radius: var(--radius-pill); background: var(--accent-tint); color: var(--accent); }
+  .escena { display: grid; gap: var(--space-8); padding-block: calc(2 * var(--space-10)); }
+  .escena h2 { max-inline-size: 18ch; margin-block-end: var(--space-3); font-size: clamp(1.75rem, 1.2rem + 2vw, var(--fs-title1)); font-weight: 500; line-height: 1.1; text-wrap: balance; }
+  .escena p { max-inline-size: 30rem; margin: 0; font-size: var(--fs-large); line-height: 1.5; color: var(--text-2); text-wrap: pretty; }
+  .escena-partida { grid-template-columns: minmax(0, 24.375rem) minmax(0, 1fr); gap: calc(2 * var(--space-10)); align-items: center; }
+  .escena-partida .escena-texto { order: 1; }
   .inicio-pie { padding-block: var(--space-8); border-block-start: 1px solid var(--border-1); color: var(--text-3); text-align: center; }
   .inicio-pie p { margin: 0; }
   @media (max-width: 40em) { .solo-ancho { display: none; } }
@@ -818,7 +780,12 @@
     .acceso-pitch, .acceso-lateral > .ayuda { display: none; }
     .acceso-principal { justify-content: flex-start; }
     .inicio { padding-inline: var(--space-4); }
-    .heroe { padding-block-start: var(--space-8); }
+    .heroe, .escena-partida { grid-template-columns: minmax(0, 1fr); gap: var(--space-8); }
+    .heroe { padding-block: var(--space-8); }
+    .heroe > * { max-inline-size: 39.25rem; } /* el ancho real de la captura del asistente */
+    .escena { padding-block: var(--space-10); }
+    .escena-partida app-captura { max-inline-size: 24.375rem; }
+    .escena-partida .escena-texto { order: 0; }
   }
 
   /* El compositor deja de flotar en pantalla estrecha: taparía el mensaje */
