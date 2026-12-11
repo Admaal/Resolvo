@@ -86,7 +86,7 @@ Repetir la medición: `powershell -NoProfile -File scripts/medir-bucle.ps1`. Las
 
 **Despliegue y operación**
 - **Cloudflare Pages no está conectado a Git.** Cada merge a `main` despliega la API en Render, aunque solo cambie documentación; la SPA la sube [despliegue.yml](.github/workflows/despliegue.yml) cuando cambia `frontend/` o el propio workflow. La API de Cloudflare ha fallado alguna vez con `code: 10500`: se relanza el run. A mano, desde `frontend/`: `npm run build && npx wrangler pages deploy --project-name resolvo --branch main`, con `wrangler login`.
-- **Arranque en Render:** unos 35-40 s con Spring AI, más lo que tarde el contenedor en despertar. Lo cubre el aviso de la SPA. Con Spring Boot 4.2 solo está medido en Docker local: alrededor de 1 s más (ADR-0014).
+- **Arranque en Render:** unos 35-40 s con Spring AI, más lo que tarde el contenedor en despertar. Lo cubre el aviso de la SPA. Con Spring Boot 4.2 no cambia (ADR-0014).
 - **Chunks perdidos:** una pestaña abierta con el despliegue anterior pide chunks que ya no existen. La SPA recarga una vez (`core/recarga-chunks.ts`).
 - **Eventos con Render dormido:** el procesador solo corre dentro de la API, así que los eventos pendientes esperan al siguiente arranque. Es un riesgo aceptado. Una fila `FALLIDO` se reactiva cada hora, hasta tres rondas. Revertir el código con eventos `COMENTARIO_MODERADO` pendientes rompería la lectura por tipo desconocido.
 - **Cuotas:** Neon Free (el periodo se reinicia el día 1), Render Free con una instancia y Gemini en el nivel gratuito del proyecto `Proptech` de AI Studio, compartido si ese proyecto se usa para otra cosa.
