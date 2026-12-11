@@ -13,6 +13,8 @@ import com.jayway.jsonpath.JsonPath;
 import java.util.UUID;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -337,6 +339,75 @@ class TicketHttpTest {
     assertThat(enviar(post("/api/sugerencias/" + desconocido + "/aprobar"), otro, "{\"texto\":\"x\"}").getResponse().getStatus()).isEqualTo(403);
     assertThat(enviar(post("/api/sugerencias/" + desconocido + "/descartar"), otro, "").getResponse().getStatus()).isEqualTo(403);
     assertThat(enviar(post("/api/clasificaciones/" + desconocido + "/descarte"), otro, "").getResponse().getStatus()).isEqualTo(403);
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "{}",
+        "{\"cuerpo\":\"x\"}",
+        "{\"asunto\":1}",
+        "{\"prioridad\":\"ALTA\",\"asunto\":\"a\",\"cuerpo\":\"c\"}",
+        "{\"categoriaId\":null,\"prioridad\":\"ALTA\",\"asunto\":\"a\",\"cuerpo\":\"c\"}",
+        "{\"categoriaId\":\"" + INCIDENCIA + "\",\"asunto\":\"a\",\"cuerpo\":\"c\"}",
+        "{\"categoriaId\":\"" + INCIDENCIA + "\",\"prioridad\":null,\"asunto\":\"a\",\"cuerpo\":\"c\"}",
+        "{\"categoriaId\":\"" + INCIDENCIA + "\",\"prioridad\":\"ALTA\",\"cuerpo\":\"c\"}",
+        "{\"categoriaId\":\"" + INCIDENCIA + "\",\"prioridad\":\"ALTA\",\"asunto\":\"a\"}",
+      })
+  void abrirSinUnCampoObligatorioResponde422(String cuerpo) throws Exception {
+    String cliente = token("cliente@acme.test");
+
+    MvcResult respuesta = enviar(post("/api/tickets"), cliente, cuerpo);
+
+    assertThat(respuesta.getResponse().getStatus()).isEqualTo(422);
+    assertThat(respuesta.getResponse().getContentAsString()).isEqualTo("{\"error\":\"invalido\"}");
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"{}", "{\"asignadoId\":null}"})
+  void asignarSinDestinoResponde422YNoCambiaElTicket(String cuerpo) throws Exception {
+    String agente = token("agente@acme.test");
+    String id = crear(agente, "BAJA", "Asignar sin destino");
+    String ruta = "/api/tickets/" + id + "/asignacion";
+    String destino = "22222222-2222-2222-2222-222222222222";
+    enviar(post(ruta), agente, "{\"asignadoId\":\"" + destino + "\"}");
+
+    MvcResult respuesta = enviar(post(ruta), agente, cuerpo);
+
+    assertThat(respuesta.getResponse().getStatus()).isEqualTo(422);
+    assertThat(respuesta.getResponse().getContentAsString()).isEqualTo("{\"error\":\"invalido\"}");
+    mvc.perform(get("/api/tickets/" + id).header("Authorization", "Bearer " + agente))
+        .andExpect(jsonPath("$.asignadoId").value(destino));
+  }
+
+  @Test
+  void asignarSinDestinoNoCambiaElOrdenDe404Y403DeUnCliente() throws Exception {
+    String otro = tokenOtroClienteDeAcme();
+    String ajeno = crear(token("cliente@acme.test"), "BAJA", "Asignar sin destino ajeno");
+    String suyo = crear(otro, "BAJA", "Asignar sin destino propio");
+
+    assertThat(enviar(post("/api/tickets/" + ajeno + "/asignacion"), otro, "{}").getResponse().getStatus())
+        .isEqualTo(404);
+    assertThat(enviar(post("/api/tickets/" + suyo + "/asignacion"), otro, "{}").getResponse().getStatus())
+        .isEqualTo(403);
+  }
+
+  @Test
+  void ocultarSinMotivoResponde422() throws Exception {
+    String agente = token("agente@acme.test");
+    String id = crear(agente, "BAJA", "Ocultar sin motivo");
+    String comentario =
+        JsonPath.read(
+            enviar(post("/api/tickets/" + id + "/comentarios"), agente, "{\"cuerpo\":\"hola\"}")
+                .getResponse()
+                .getContentAsString(),
+            "$.id");
+
+    MvcResult respuesta =
+        enviar(post("/api/tickets/" + id + "/comentarios/" + comentario + "/ocultacion"), agente, "{}");
+
+    assertThat(respuesta.getResponse().getStatus()).isEqualTo(422);
+    assertThat(respuesta.getResponse().getContentAsString()).isEqualTo("{\"error\":\"invalido\"}");
   }
 
   private static org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder construir(
