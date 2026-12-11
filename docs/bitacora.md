@@ -169,3 +169,6 @@ La IA es un perfil: sin `gemini` no se carga ninguna autoconfiguración de Sprin
 - Portada, identidad y login en la demo (2026-12-11, PR #94): fusionado con los cinco checks en verde; la SPA se desplegó sola y la CI de `main` pasó después.
   - **Comprobado en la demo, a 1280 y 375 px:** las tres capturas y la fuente cargan, `/tickets` sin sesión lleva al login sin campos, «Entrar como Agente» abre la bandeja y la sesión aguanta al recargar. En la consola solo sale el 401 esperado cuando aún no hay sesión.
   - **`docs/img/asistente.jpg` repetida** en la demo como Agente, sin escribir nada: enseña la clasificación y el borrador reales de RS-1, que siguen pendientes.
+- Dependabot al día (2026-12-11): fusionados #78 (actions), #79 (Gradle 9.9.3), #93 (Angular 22.3 y menores) y #85 (jsdom 31), cada uno con su CI repetida sobre el `main` del momento. En la demo, la bandeja carga como Agente a 1280 y 375 px.
+  - **Cerrados:** #84, porque Angular 22 solo admite TypeScript 6.0, y #80, #81 y #82, porque Spring Boot 4.2 y Spring AI 2.1 tienen que subir juntos. El #82 salía en verde, pero solo subía el plugin y dejaba las librerías en 3.5.16.
+  - **`dependabot.yml`** ya no propone versiones mayores de Spring Boot, Spring AI ni TypeScript: se suben a mano.

@@ -23,13 +23,13 @@ Antes de tocar nada:
 
 ## Stack
 
-- Java 21 LTS con Spring Boot 3.5.16 (ADR-0001). Gradle wrapper 9.3.1 en `backend/`, un único módulo, paquete base `com.admaal.resolvo`.
+- Java 21 LTS con Spring Boot 3.5.16 (ADR-0001). Gradle wrapper 9.9.3 en `backend/`, un único módulo, paquete base `com.admaal.resolvo`.
 - Tests: `backend\gradlew.bat -p backend test` (JUnit 5 + AssertJ + ArchUnit). El tag `full` marca lo que arranca Spring o Docker y queda fuera del bucle rápido.
 - Dominio: `backend/src/main/java/com/admaal/resolvo/domain/` (sin Spring, sin JPA, sin Spring AI).
 - Casos de uso: `backend/src/main/java/com/admaal/resolvo/application/` (solo `domain` y sus puertos).
 - Adapters: `backend/src/main/java/com/admaal/resolvo/infrastructure/` (JPA, JDBC y pgvector, Flyway, JWT, HTTP y `ai/` con Spring AI).
 - Lint de pureza: ArchUnit, en `backend/src/test/java/com/admaal/resolvo/architecture/`.
-- Frontend: Angular 22.2.5 standalone, con controles nativos y estilos propios (sin Angular Material ni CDK), y Vitest, en `frontend/`. El access token vive en un campo de `AuthService`. El panel de sugerencias solo se pinta a AGENTE y ADMIN; `/metricas` es solo de ADMIN (`soloAdmin`).
+- Frontend: Angular 22.3 standalone, con controles nativos y estilos propios (sin Angular Material ni CDK), y Vitest, en `frontend/`. El access token vive en un campo de `AuthService`. El panel de sugerencias solo se pinta a AGENTE y ADMIN; `/metricas` es solo de ADMIN (`soloAdmin`).
 - Guía web: el plugin `modern-web-guidance@googlechrome` (configuración local de Claude Code). This project's Baseline target is Baseline Widely available. Antes de tocar CSS, HTML o formularios: `npx modern-web-guidance@latest search "<tema>"` y `retrieve <id>`; `legacy-scan frontend/src` busca patrones antiguos. Lo visual lo decide [docs/design.md](docs/design.md); los tokens viven en `frontend/src/styles/`.
 
 ## Principios no negociables
@@ -85,7 +85,7 @@ Repetir la medición: `powershell -NoProfile -File scripts/medir-bucle.ps1`. Las
 - **La demo en móvil:** sin comprobar a mano, solo con tests.
 
 **Despliegue y operación**
-- **Cloudflare Pages no está conectado a Git.** Un merge a `main` despliega la API en Render; la SPA la sube [despliegue.yml](.github/workflows/despliegue.yml) cuando cambia `frontend/` o el propio workflow. La API de Cloudflare ha fallado alguna vez con `code: 10500`: se relanza el run. A mano, desde `frontend/`: `npm run build && npx wrangler pages deploy --project-name resolvo --branch main`, con `wrangler login`.
+- **Cloudflare Pages no está conectado a Git.** Cada merge a `main` despliega la API en Render, aunque solo cambie documentación; la SPA la sube [despliegue.yml](.github/workflows/despliegue.yml) cuando cambia `frontend/` o el propio workflow. La API de Cloudflare ha fallado alguna vez con `code: 10500`: se relanza el run. A mano, desde `frontend/`: `npm run build && npx wrangler pages deploy --project-name resolvo --branch main`, con `wrangler login`.
 - **Arranque en Render:** unos 35-40 s con Spring AI, más lo que tarde el contenedor en despertar. Lo cubre el aviso de la SPA.
 - **Chunks perdidos:** una pestaña abierta con el despliegue anterior pide chunks que ya no existen. La SPA recarga una vez (`core/recarga-chunks.ts`).
 - **Eventos con Render dormido:** el procesador solo corre dentro de la API, así que los eventos pendientes esperan al siguiente arranque. Es un riesgo aceptado. Una fila `FALLIDO` se reactiva cada hora, hasta tres rondas. Revertir el código con eventos `COMENTARIO_MODERADO` pendientes rompería la lectura por tipo desconocido.
