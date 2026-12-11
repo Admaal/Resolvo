@@ -42,7 +42,7 @@ Everything that reaches the model comes from a third party, so it is treated as 
 
 ## How it is built
 
-A hexagonal modular monolith (Java 21, Spring Boot 3.5, Angular 22). `domain` and `application` import neither Spring nor JPA, enforced by ArchUnit in the gate ([ADR-0002](docs/adr/0002-arquitectura.md)). Every new class in those layers starts with a failing test, and PIT requires 80 % of mutants killed (last measured above 95 %). Integration tests run against real Postgres with Testcontainers. Local hooks and CI call the same script, and `main` only accepts pull requests with the `Gate obligatorio` check green ([ADR-0010](docs/adr/0010-tests-y-valla.md)).
+A hexagonal modular monolith (Java 21, Spring Boot 4.2, Angular 22). `domain` and `application` import neither Spring nor JPA, enforced by ArchUnit in the gate ([ADR-0002](docs/adr/0002-arquitectura.md)). Every new class in those layers starts with a failing test, and PIT requires 80 % of mutants killed (last measured above 95 %). Integration tests run against real Postgres with Testcontainers. Local hooks and CI call the same script, and `main` only accepts pull requests with the `Gate obligatorio` check green ([ADR-0010](docs/adr/0010-tests-y-valla.md)).
 
 ```mermaid
 flowchart LR

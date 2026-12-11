@@ -16,7 +16,6 @@ import com.admaal.resolvo.domain.CategoriaId;
 import com.admaal.resolvo.domain.OrganizacionId;
 import com.admaal.resolvo.domain.Prioridad;
 import com.admaal.resolvo.domain.Ticket;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
@@ -39,7 +38,7 @@ class ClasificadorSpringAiTest {
   private final LlamadorGemini llamador =
       new LlamadorGemini(chat, List.of("modelo-x"), Duration.ofSeconds(5), 1);
   private final ClasificadorSpringAi clasificador =
-      new ClasificadorSpringAi(llamador, new ObjectMapper());
+      new ClasificadorSpringAi(llamador, JsonDePrueba.JSON);
 
   @Test
   void anotaLaLlamadaComoClasificarDeLaOrganizacionDelTicket() {

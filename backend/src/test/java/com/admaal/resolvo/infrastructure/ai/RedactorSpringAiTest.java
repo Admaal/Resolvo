@@ -19,7 +19,6 @@ import com.admaal.resolvo.domain.OrganizacionId;
 import com.admaal.resolvo.domain.Prioridad;
 import com.admaal.resolvo.domain.Ticket;
 import com.admaal.resolvo.domain.UsuarioId;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -56,7 +55,7 @@ class RedactorSpringAiTest {
   private final RedactorSpringAi redactor = redactorCon("modelo-x");
 
   private RedactorSpringAi redactorCon(String... modelos) {
-    return new RedactorSpringAi(chat, new ObjectMapper(), List.of(modelos), Duration.ofSeconds(5));
+    return new RedactorSpringAi(chat, JsonDePrueba.JSON, List.of(modelos), Duration.ofSeconds(5));
   }
 
   private static ChatResponse respuesta(String texto) {
@@ -114,6 +113,22 @@ class RedactorSpringAiTest {
             + "\"]}";
 
     assertThat(redactarCon(json).citas()).containsExactly(fragmento.id());
+  }
+
+  @Test
+  void ignoraLasCitasQueNoSonTexto() {
+    String json =
+        "{\"respuesta\":\"Hola\",\"citas\":[{\"id\":\"1\"},[\"2\"],null,3,\""
+            + fragmento.id().valor()
+            + "\"]}";
+
+    assertThat(redactarCon(json).citas()).containsExactly(fragmento.id());
+  }
+
+  @Test
+  void toleraContenidoDetrasDelJson() {
+    assertThat(redactarCon("{\"respuesta\":\"Hola\"}\n{\"nota\":\"sobra\"}").texto())
+        .isEqualTo("Hola");
   }
 
   @Test
@@ -287,7 +302,7 @@ class RedactorSpringAiTest {
     for (String fallo : List.of("503 . The model is overloaded", "429 RESOURCE_EXHAUSTED", "500 INTERNAL")) {
       ChatModel otro = mock(ChatModel.class);
       RedactorSpringAi dosModelos =
-          new RedactorSpringAi(otro, new ObjectMapper(), List.of("a", "b"), Duration.ofSeconds(5));
+          new RedactorSpringAi(otro, JsonDePrueba.JSON, List.of("a", "b"), Duration.ofSeconds(5));
       when(otro.call(any(Prompt.class)))
           .thenAnswer(
               invocacion -> {
@@ -335,7 +350,7 @@ class RedactorSpringAiTest {
   @Test
   void unModeloQueNoContestaATiempoPasaAlSiguiente() {
     RedactorSpringAi lento =
-        new RedactorSpringAi(chat, new ObjectMapper(), List.of("lento", "rapido"), Duration.ofMillis(100));
+        new RedactorSpringAi(chat, JsonDePrueba.JSON, List.of("lento", "rapido"), Duration.ofMillis(100));
     when(chat.call(any(Prompt.class)))
         .thenAnswer(
             invocacion -> {
@@ -385,7 +400,7 @@ class RedactorSpringAiTest {
   @Test
   void comprobarSondeaTodosLosModelosYPoneElMasRapidoPrimero() {
     RedactorSpringAi tres =
-        new RedactorSpringAi(chat, new ObjectMapper(), List.of("a", "b", "c"), Duration.ofSeconds(5));
+        new RedactorSpringAi(chat, JsonDePrueba.JSON, List.of("a", "b", "c"), Duration.ofSeconds(5));
     List<String> intentos = java.util.Collections.synchronizedList(new ArrayList<>());
     when(chat.call(any(Prompt.class)))
         .thenAnswer(
@@ -414,7 +429,7 @@ class RedactorSpringAiTest {
   @Test
   void losModelosQueFallaronEnElSondeoQuedanComoUltimoRecurso() {
     RedactorSpringAi tres =
-        new RedactorSpringAi(chat, new ObjectMapper(), List.of("a", "b", "c"), Duration.ofSeconds(5));
+        new RedactorSpringAi(chat, JsonDePrueba.JSON, List.of("a", "b", "c"), Duration.ofSeconds(5));
     when(chat.call(any(Prompt.class)))
         .thenAnswer(
             invocacion -> {
@@ -448,7 +463,7 @@ class RedactorSpringAiTest {
   void unaPeticionNoProbaMasModelosQueElMaximoConfigurado() {
     RedactorSpringAi dosIntentos =
         new RedactorSpringAi(
-            chat, new ObjectMapper(), List.of("a", "b", "c", "d"), Duration.ofSeconds(5), 2);
+            chat, JsonDePrueba.JSON, List.of("a", "b", "c", "d"), Duration.ofSeconds(5), 2);
     when(chat.call(any(Prompt.class))).thenThrow(new RuntimeException("503 saturado"));
 
     assertThatThrownBy(() -> dosIntentos.redactar(ticket, List.of(fragmento)))
@@ -485,7 +500,7 @@ class RedactorSpringAiTest {
     llamador.observarLlamadas(vistas::add);
     chatResponde(json("Pulsa reset."));
 
-    new RedactorSpringAi(llamador, new ObjectMapper()).redactar(ticket, List.of(fragmento));
+    new RedactorSpringAi(llamador, JsonDePrueba.JSON).redactar(ticket, List.of(fragmento));
 
     assertThat(vistas)
         .singleElement()

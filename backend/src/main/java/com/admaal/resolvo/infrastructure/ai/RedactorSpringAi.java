@@ -6,15 +6,15 @@ import com.admaal.resolvo.application.RedactorRespuestas;
 import com.admaal.resolvo.domain.Fragmento;
 import com.admaal.resolvo.domain.FragmentoId;
 import com.admaal.resolvo.domain.Ticket;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import java.io.IOException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.ai.chat.model.ChatModel;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 public class RedactorSpringAi implements RedactorRespuestas {
 
@@ -67,21 +67,24 @@ public class RedactorSpringAi implements RedactorRespuestas {
   private BorradorConCitas interpretar(String respuesta) {
     JsonNode raiz = leer(respuesta);
     JsonNode texto = raiz.get("respuesta");
-    if (texto == null || !texto.isTextual() || texto.asText().isBlank()) {
+    if (texto == null || !texto.isString() || texto.stringValue().isBlank()) {
       throw new IaNoDisponible("ia-no-disponible");
     }
     List<FragmentoId> citas = new ArrayList<>();
     JsonNode lista = raiz.get("citas");
     if (lista != null && lista.isArray()) {
       for (JsonNode cita : lista) {
+        if (!cita.isString()) {
+          continue;
+        }
         try {
-          citas.add(new FragmentoId(UUID.fromString(cita.asText())));
+          citas.add(new FragmentoId(UUID.fromString(cita.stringValue())));
         } catch (IllegalArgumentException ignorada) {
           // Un id que no es un UUID no puede ser un fragmento recuperado: se descarta.
         }
       }
     }
-    String borrador = texto.asText();
+    String borrador = texto.stringValue();
     if (borrador.length() > MAXIMO_DEL_BORRADOR) {
       borrador = borrador.substring(0, MAXIMO_DEL_BORRADOR);
     }
@@ -99,7 +102,7 @@ public class RedactorSpringAi implements RedactorRespuestas {
     }
     try {
       return json.readTree(respuesta.substring(inicio, fin + 1));
-    } catch (IOException error) {
+    } catch (JacksonException error) {
       throw new IaNoDisponible("ia-no-disponible", error);
     }
   }

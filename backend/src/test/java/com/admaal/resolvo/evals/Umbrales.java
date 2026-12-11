@@ -1,9 +1,9 @@
 package com.admaal.resolvo.evals;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import org.springframework.core.io.ClassPathResource;
+import tools.jackson.databind.ObjectMapper;
 
 /** Los umbrales de calidad, coste y latencia, versionados en {@code evals/umbrales.json}. */
 public record Umbrales(

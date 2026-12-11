@@ -2,7 +2,7 @@ package com.admaal.resolvo.infrastructure;
 
 import java.time.Duration;
 import org.springframework.test.context.DynamicPropertyRegistry;
-import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
 public final class PostgresDePrueba {
@@ -10,8 +10,8 @@ public final class PostgresDePrueba {
   public static final String SECRETO = "resolvo-test-secret-key-32bytes!";
 
   @SuppressWarnings("resource")
-  public static final PostgreSQLContainer<?> CONTENEDOR =
-      new PostgreSQLContainer<>(
+  public static final PostgreSQLContainer CONTENEDOR =
+      new PostgreSQLContainer(
               DockerImageName.parse("pgvector/pgvector:pg16").asCompatibleSubstituteFor("postgres"))
           .withStartupTimeout(Duration.ofMinutes(4));
 
