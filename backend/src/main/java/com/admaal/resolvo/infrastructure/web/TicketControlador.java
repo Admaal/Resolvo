@@ -47,7 +47,7 @@ public class TicketControlador {
                 actor.organizacionId(),
                 actor.id(),
                 actor.rol(),
-                new CategoriaId(cuerpo.categoriaId()),
+                cuerpo.categoriaId() == null ? null : new CategoriaId(cuerpo.categoriaId()),
                 cuerpo.prioridad(),
                 cuerpo.asunto(),
                 cuerpo.cuerpo()));
@@ -122,7 +122,7 @@ public class TicketControlador {
         aplicacion.asignar(
             actor.organizacionId(),
             new TicketId(id),
-            new UsuarioId(cuerpo.asignadoId()),
+            cuerpo.asignadoId() == null ? null : new UsuarioId(cuerpo.asignadoId()),
             actor.id(),
             actor.rol());
     return TicketRespuesta.de(ticket, List.of());
