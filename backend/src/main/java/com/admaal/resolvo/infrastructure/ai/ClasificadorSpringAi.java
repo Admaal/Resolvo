@@ -6,12 +6,12 @@ import com.admaal.resolvo.application.IaNoDisponible;
 import com.admaal.resolvo.domain.Categoria;
 import com.admaal.resolvo.domain.Prioridad;
 import com.admaal.resolvo.domain.Ticket;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import java.io.IOException;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 public class ClasificadorSpringAi implements ClasificadorTickets {
 
@@ -68,7 +68,7 @@ public class ClasificadorSpringAi implements ClasificadorTickets {
 
   private static String texto(JsonNode raiz, String campo) {
     JsonNode nodo = raiz.get(campo);
-    return nodo != null && nodo.isTextual() ? nodo.asText() : null;
+    return nodo != null && nodo.isString() ? nodo.stringValue() : null;
   }
 
   private JsonNode leer(String respuesta) {
@@ -82,7 +82,7 @@ public class ClasificadorSpringAi implements ClasificadorTickets {
     }
     try {
       return json.readTree(respuesta.substring(inicio, fin + 1));
-    } catch (IOException error) {
+    } catch (JacksonException error) {
       throw new IaNoDisponible("ia-no-disponible", error);
     }
   }

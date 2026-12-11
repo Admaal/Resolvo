@@ -46,16 +46,8 @@ final class LlamadaAGemini {
   }
 
   Llamada llamar(String modelo, String prompt) {
-    Future<ChatResponse> tarea =
-        llamadas.submit(
-            () ->
-                chat.call(
-                    new Prompt(
-                        prompt,
-                        GoogleGenAiChatOptions.builder()
-                            .model(modelo)
-                            .thinkingLevel(razonamiento)
-                            .build())));
+    Prompt peticion = new Prompt(prompt, opciones(modelo));
+    Future<ChatResponse> tarea = llamadas.submit(() -> chat.call(peticion));
     ChatResponse respuesta;
     try {
       respuesta = tarea.get(limite.toMillis(), TimeUnit.MILLISECONDS);
@@ -85,13 +77,25 @@ final class LlamadaAGemini {
   }
 
   /**
-   * Spring AI devuelve una Generation por cada parte de la respuesta de Gemini, y getResult() es
-   * solo la primera: un modelo que reparte el JSON en varias partes llegaba cortado y se tomaba por
-   * una respuesta no interpretable. Se une el texto de todas las partes.
-   *
-   * <p>No filtra partes de razonamiento: Spring AI 1.1.8 no marca cuales lo son y hoy no se pide
-   * {@code includeThoughts}. Si algun dia se activa, su texto se mezclaria con el JSON y habria que
-   * filtrarlas aqui.
+   * Las opciones de una peticion sustituyen a las configuradas, no se mezclan con ellas (Spring AI
+   * 2): se parte de las configuradas para no perder la temperatura.
+   */
+  private GoogleGenAiChatOptions opciones(String modelo) {
+    GoogleGenAiChatOptions.Builder opciones =
+        chat.getOptions() instanceof GoogleGenAiChatOptions configuradas
+            ? configuradas.mutate()
+            : GoogleGenAiChatOptions.builder();
+    opciones.model(modelo);
+    if (razonamiento != null) {
+      opciones.thinkingLevel(razonamiento);
+    }
+    return opciones.build();
+  }
+
+  /**
+   * Une el texto de todas las Generation. Spring AI 2.1 devuelve una por candidato, y su getText()
+   * ya junta las partes de texto sin las de razonamiento; antes habia una por parte y un JSON
+   * repartido en varias llegaba cortado.
    */
   private static String textoDe(ChatResponse respuesta) {
     StringBuilder texto = new StringBuilder();

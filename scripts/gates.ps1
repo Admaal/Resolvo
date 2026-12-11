@@ -14,7 +14,7 @@ $ErrorActionPreference = "Continue"
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
 
 # >>> config del proyecto (gates.tests.ps1 sustituye este bloque por el de la plantilla)
-# Stack: Java 21 + Spring Boot 3.5.16, Gradle wrapper en backend/ (ADR-0001, ADR-0010).
+# Stack: Java 21 + Spring Boot 4.2.0, Gradle wrapper en backend/ (ADR-0014, ADR-0010).
 # Los comandos corren desde la raiz del repo: cada uno entra en backend/ primero.
 $isWindowsOs = ([System.IO.Path]::DirectorySeparatorChar -eq '\')
 if ($isWindowsOs) {

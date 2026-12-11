@@ -14,8 +14,8 @@ import java.util.UUID;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -114,6 +114,22 @@ class TicketHttpTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.comentarios[0].cuerpo").value("nota-interna-secreta"))
         .andExpect(jsonPath("$.comentarios[0].interno").value(true));
+  }
+
+  @Test
+  void unComentarioSinInternoEsPublico() throws Exception {
+    String cliente = token("cliente@acme.test");
+    String ticket = crear(cliente, "MEDIA", "Sin el campo interno");
+
+    mvc.perform(
+            post("/api/tickets/" + ticket + "/comentarios")
+                .header("Authorization", "Bearer " + cliente)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"cuerpo\":\"hola\"}"))
+        .andExpect(status().isOk());
+
+    mvc.perform(get("/api/tickets/" + ticket).header("Authorization", "Bearer " + cliente))
+        .andExpect(jsonPath("$.comentarios[0].interno").value(false));
   }
 
   @Test

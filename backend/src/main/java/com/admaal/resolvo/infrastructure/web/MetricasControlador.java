@@ -62,7 +62,7 @@ public class MetricasControlador {
     try {
       resumen = aplicacion.resumen(actor.organizacionId(), actor.rol(), inicio, fin);
     } catch (IllegalArgumentException rangoAlReves) {
-      return ResponseEntity.unprocessableEntity().body(Map.of("error", "rango-invalido"));
+      return ResponseEntity.unprocessableContent().body(Map.of("error", "rango-invalido"));
     }
     return ResponseEntity.ok(
         new MetricasRespuesta(

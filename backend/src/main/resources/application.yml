@@ -22,8 +22,9 @@ spring:
     user: ${RESOLVO_DB_MIGRATION_USER:${spring.datasource.username}}
     password: ${RESOLVO_DB_MIGRATION_PASSWORD:${spring.datasource.password}}
   jackson:
-    serialization:
-      write-dates-as-timestamps: false
+    # Los valores de Jackson 3 cambiarian el contrato: rechaza un booleano ausente (422 en un
+    # comentario sin "interno") y todo lo que siga al JSON (una respuesta de Gemini con texto detras).
+    use-jackson2-defaults: true
 
 resolvo:
   # Secure por defecto: un despliegue sin la variable no manda el refresh en claro. En local no

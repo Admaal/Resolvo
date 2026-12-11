@@ -1,6 +1,5 @@
 package com.admaal.resolvo.evals;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -9,6 +8,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import org.springframework.core.io.ClassPathResource;
+import tools.jackson.databind.ObjectMapper;
 
 /** Lee los datasets JSONL (una linea, un caso) de {@code src/test/resources/evals}. */
 public final class CargadorDeCasos {

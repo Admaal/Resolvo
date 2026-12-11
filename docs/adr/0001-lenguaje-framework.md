@@ -1,7 +1,7 @@
 # ADR-0001: Java 21 + Spring Boot
 
 - Fecha: 2026-10-31
-- Estado: aceptada
+- Estado: aceptada. La versión de Spring Boot la actualiza [ADR-0014](0014-spring-boot-4.md) (2026-12-11): 4.2.0.
 
 ## Contexto
 

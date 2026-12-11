@@ -36,17 +36,17 @@ public class ErroresApi {
 
   @ExceptionHandler(TextoInvalido.class)
   ResponseEntity<Map<String, String>> invalido(TextoInvalido error) {
-    return ResponseEntity.unprocessableEntity().body(Map.of("error", error.getMessage()));
+    return ResponseEntity.unprocessableContent().body(Map.of("error", error.getMessage()));
   }
 
   @ExceptionHandler(DemasiadosEnlaces.class)
   ResponseEntity<Map<String, String>> demasiadosEnlaces(DemasiadosEnlaces error) {
-    return ResponseEntity.unprocessableEntity().body(Map.of("error", error.getMessage()));
+    return ResponseEntity.unprocessableContent().body(Map.of("error", error.getMessage()));
   }
 
   @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class})
   ResponseEntity<Map<String, String>> ilegible() {
-    return ResponseEntity.unprocessableEntity().body(Map.of("error", "invalido"));
+    return ResponseEntity.unprocessableContent().body(Map.of("error", "invalido"));
   }
 
   @ExceptionHandler(CredencialesInvalidas.class)
@@ -68,7 +68,7 @@ public class ErroresApi {
 
   @ExceptionHandler(SinFuentes.class)
   ResponseEntity<Map<String, String>> sinFuentes() {
-    return ResponseEntity.unprocessableEntity().body(Map.of("error", "sin-fuentes"));
+    return ResponseEntity.unprocessableContent().body(Map.of("error", "sin-fuentes"));
   }
 
   @ExceptionHandler(IaNoDisponible.class)

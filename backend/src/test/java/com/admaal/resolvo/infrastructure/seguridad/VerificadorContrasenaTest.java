@@ -7,17 +7,24 @@ import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 class VerificadorContrasenaTest {
 
   /** Anota los hashes con que se compara para ver que un email inexistente tambien paga bcrypt. */
-  static class EncoderQueAnota extends BCryptPasswordEncoder {
+  static class EncoderQueAnota implements PasswordEncoder {
     final List<String> comparados = new ArrayList<>();
+    private final PasswordEncoder bcrypt = new BCryptPasswordEncoder();
+
+    @Override
+    public String encode(CharSequence plana) {
+      return bcrypt.encode(plana);
+    }
 
     @Override
     public boolean matches(CharSequence plana, String hash) {
       comparados.add(hash);
-      return super.matches(plana, hash);
+      return bcrypt.matches(plana, hash);
     }
   }
 

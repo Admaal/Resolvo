@@ -7,7 +7,6 @@ import com.admaal.resolvo.application.Reloj;
 import com.admaal.resolvo.domain.LlamadaIa;
 import com.admaal.resolvo.domain.OrganizacionId;
 import java.util.UUID;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Duration;
 import java.util.List;
 import org.springframework.ai.chat.model.ChatModel;
@@ -18,6 +17,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
 import org.springframework.core.env.Environment;
+import tools.jackson.databind.ObjectMapper;
 
 @Configuration
 @Profile("gemini")
@@ -42,7 +42,7 @@ public class ConfiguracionGemini {
   @Bean
   Embebedor embebedor(
       EmbeddingModel modelo,
-      @Value("${spring.ai.google.genai.embedding.text.options.model}") String nombre,
+      @Value("${spring.ai.google.genai.embedding.text.model}") String nombre,
       RegistroLlamadas registro,
       Reloj reloj) {
     return new EmbebedorSpringAi(modelo, nombre, registro, reloj);
