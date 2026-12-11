@@ -1,6 +1,6 @@
 :root {
   --status-open: var(--blue);
-  --status-pending: var(--yellow);
+  --status-pending: var(--violet);
   --status-resolved: var(--green);
   --status-closed: var(--text-3);
   --sla-ok: var(--text-3);

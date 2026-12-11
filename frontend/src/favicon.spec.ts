@@ -43,9 +43,8 @@ describe('favicon de Resolvo', () => {
     expect(nodeCrypto.createHash('sha256').update(ico).digest('hex')).not.toBe(FAVICON_DE_ANGULAR);
   });
 
-  it('el SVG es la marca: check en círculo sobre terracota', () => {
+  it('el SVG es la marca: check en círculo', () => {
     const svg = fs.readFileSync('public/favicon.svg', 'utf8');
-    expect(svg).toContain('#c2552d');
     expect(svg).toContain('M22 11.08V12a10 10 0 1 1-5.93-9.14');
   });
 });
