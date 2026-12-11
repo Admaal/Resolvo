@@ -1,4 +1,4 @@
-import { Component, inject, input, signal } from '@angular/core';
+import { Component, computed, inject, input, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { AuthService } from './auth.service';
 import { textoDeLogin } from './texto-login';
@@ -15,8 +15,14 @@ const ACCESOS = [
   selector: 'app-accesos-demo',
   template: `
     <div class="accesos-demo">
-      @for (acceso of accesos; track acceso.rol) {
-        <button class="btn secundario acceso-btn" type="button" [disabled]="entrando()" (click)="entrar(acceso.email)">
+      @for (acceso of accesos(); track acceso.rol) {
+        <button
+          class="btn acceso-btn"
+          [class.primario]="acceso.rol === destacado()"
+          [class.secundario]="acceso.rol !== destacado()"
+          type="button"
+          [disabled]="entrando()"
+          (click)="entrar(acceso.email)">
           <span>Entrar como {{ acceso.rol }}</span>
           <small>{{ acceso.detalle }}</small>
         </button>
@@ -29,7 +35,12 @@ export class AccesosDemo {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   readonly destino = input('/tickets');
-  protected readonly accesos = ACCESOS;
+  /** Rol que va primero y como botón primario; sin él, los tres pesan lo mismo. */
+  readonly destacado = input<string | null>(null);
+  protected readonly accesos = computed(() => [
+    ...ACCESOS.filter((acceso) => acceso.rol === this.destacado()),
+    ...ACCESOS.filter((acceso) => acceso.rol !== this.destacado()),
+  ]);
   readonly entrando = signal(false);
   readonly error = signal('');
 
