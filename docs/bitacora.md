@@ -166,3 +166,6 @@ La IA es un perfil: sin `gemini` no se carga ninguna autoconfiguración de Sprin
   - **Pendiente:** `docs/img/asistente.jpg` enseña una respuesta real de Gemini con la identidad anterior. Hay que repetirla en la demo después de desplegar.
 - Login sin formulario (2026-12-11, misma rama): pedía el email y la contraseña de una cuenta demo encima de los botones que entran con ella, y solo existen esas tres cuentas. Quedan los tres accesos, con Agente destacado. La portada pierde «Iniciar sesión», que llevaba a los mismos botones. La API no cambia.
   - **RED:** 4 tests en rojo antes del código (`login.page.spec.ts`, `inicio.page.spec.ts`, `accesos-demo.spec.ts`). Se quitan los del formulario, porque desaparece lo que comprobaban.
+- Portada, identidad y login en la demo (2026-12-11, PR #94): fusionado con los cinco checks en verde; la SPA se desplegó sola y la CI de `main` pasó después.
+  - **Comprobado en la demo, a 1280 y 375 px:** las tres capturas y la fuente cargan, `/tickets` sin sesión lleva al login sin campos, «Entrar como Agente» abre la bandeja y la sesión aguanta al recargar. En la consola solo sale el 401 esperado cuando aún no hay sesión.
+  - **`docs/img/asistente.jpg` repetida** en la demo como Agente, sin escribir nada: enseña la clasificación y el borrador reales de RS-1, que siguen pendientes.
