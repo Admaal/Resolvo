@@ -23,8 +23,6 @@ import { Captura } from './captura';
           </button>
           @if (conSesion()) {
             <a class="btn secundario" routerLink="/tickets">Ir a la bandeja</a>
-          } @else {
-            <a class="btn secundario" routerLink="/login">Iniciar sesión</a>
           }
         </div>
       </header>

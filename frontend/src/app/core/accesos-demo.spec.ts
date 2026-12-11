@@ -75,6 +75,19 @@ describe('AccesosDemo', () => {
     await fixture.whenStable();
   });
 
+  it.each([
+    ['demasiados-intentos', 'Demasiados intentos'],
+    ['no-autorizado', 'Esta cuenta de demostración no está disponible'],
+    ['otra-cosa', 'No se pudo entrar'],
+  ])('traduce el código %s y lo anuncia', async (codigo, texto) => {
+    const { fixture, botones } = montar(() => Promise.reject(new Error(codigo)));
+    botones()[0].click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')?.textContent).toContain(texto);
+  });
+
   it('si falla enseña el error y vuelve a habilitar los accesos', async () => {
     const { fixture, botones } = montar(() => Promise.reject(new Error('demasiados-intentos')));
     botones()[0].click();

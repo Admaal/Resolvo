@@ -50,10 +50,11 @@ describe('InicioPage', () => {
     expect(primarios[0].textContent).toContain('Entrar como Agente');
   });
 
-  it('sin sesión enlaza a iniciar sesión', () => {
-    const enlace = montar(null).querySelector('a[href="/login"]');
+  it('sin sesión no repite la entrada en la cabecera', () => {
+    const nodo = montar(null);
 
-    expect(enlace?.textContent).toContain('Iniciar sesión');
+    expect(nodo.querySelector('a[href="/login"]')).toBeNull();
+    expect(nodo.querySelector('.inicio-acciones a')).toBeNull();
   });
 
   it('con sesión abierta enlaza a la bandeja y no repite los accesos demo', () => {
