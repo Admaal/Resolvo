@@ -16,7 +16,7 @@ El soporte gratuito de Spring Boot 3.5 acabó el 2026-06-30: desde entonces no r
 
 ## Decisión
 
-La opción 1, sin cambiar el comportamiento: mismo contrato HTTP, mismas llamadas a Gemini y mismo esquema. Java 21 y Gradle 9.3.1 se quedan.
+La opción 1, sin cambiar el comportamiento: mismo contrato HTTP, mismas llamadas a Gemini y mismo esquema. Java 21 se queda; Gradle subió aparte, a la 9.9.3 (PR #79).
 
 Se usan los starters nuevos (`webmvc`, `security-oauth2-resource-server`, `flyway` y sus variantes de test), no los «classic» ni `spring-boot-jackson2`: son puentes que Spring ya anuncia como temporales.
 

@@ -23,7 +23,7 @@ Antes de tocar nada:
 
 ## Stack
 
-- Java 21 LTS con Spring Boot 4.2.0 y Spring AI 2.1.0 (ADR-0001, ADR-0014). Gradle wrapper 9.3.1 en `backend/`, un único módulo, paquete base `com.admaal.resolvo`.
+- Java 21 LTS con Spring Boot 4.2.0 y Spring AI 2.1.0 (ADR-0001, ADR-0014). Gradle wrapper 9.9.3 en `backend/`, un único módulo, paquete base `com.admaal.resolvo`.
 - Tests: `backend\gradlew.bat -p backend test` (JUnit 5 + AssertJ + ArchUnit). El tag `full` marca lo que arranca Spring o Docker y queda fuera del bucle rápido.
 - Dominio: `backend/src/main/java/com/admaal/resolvo/domain/` (sin Spring, sin JPA, sin Spring AI).
 - Casos de uso: `backend/src/main/java/com/admaal/resolvo/application/` (solo `domain` y sus puertos).
