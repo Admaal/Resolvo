@@ -1,7 +1,6 @@
-﻿# Unica fuente de los comandos de la valla. Los hooks y CI solo llaman a este script.
-# `full` (lo llama stop) corre la mutacion incremental. `ci` corre la completa.
-# Sustituye cada TODO por el comando real del stack. `full` y `ci` fallan si un
-# comando obligatorio sigue siendo TODO.
+# Motor de la valla: lo sustituye el comando de actualizacion del kit.
+# Los comandos del proyecto viven en scripts/gates.config.ps1 y este fichero no
+# los toca. `full` (lo llama stop) corre la mutacion incremental; `ci`, la completa.
 param(
   [Parameter(Mandatory = $true, Position = 0)]
   [string]$Mode,
@@ -13,71 +12,20 @@ param(
 $ErrorActionPreference = "Continue"
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
 
-# >>> config del proyecto (gates.tests.ps1 sustituye este bloque por el de la plantilla)
-# Stack: Java 21 + Spring Boot 4.2.0, Gradle wrapper en backend/ (ADR-0014, ADR-0010).
-# Los comandos corren desde la raiz del repo: cada uno entra en backend/ primero.
-$isWindowsOs = ([System.IO.Path]::DirectorySeparatorChar -eq '\')
-if ($isWindowsOs) {
-  # .\ explicito: Claude Code fija NoDefaultCurrentDirectoryInExePath=1 y cmd no busca en el directorio actual.
-  $Gradle = "cd backend && .\gradlew.bat"
-} else {
-  $Gradle = "cd backend && bash ./gradlew"
+$configPath = Join-Path $PSScriptRoot "gates.config.ps1"
+if (-not (Test-Path $configPath)) {
+  Write-Output "FALLO falta scripts/gates.config.ps1: los comandos de la valla viven ahi"
+  exit 1
 }
-# Sin linter propio: compilar main y test es la comprobacion estatica minima.
-$LintCommand = "$Gradle classes testClasses --console=plain"
-$FastTestCommand = "$Gradle test -Pfast --console=plain"
-$FastRoutes = @(
-  @{
-    Prefix = "backend/src/main/java/com/admaal/resolvo/domain/"
-    Command = "$Gradle test -Pfast --console=plain --tests `"com.admaal.resolvo.domain.*`" --tests `"com.admaal.resolvo.architecture.*`""
-  },
-  @{
-    Prefix = "backend/src/main/java/com/admaal/resolvo/application/"
-    Command = "$Gradle test -Pfast --console=plain --tests `"com.admaal.resolvo.application.*`" --tests `"com.admaal.resolvo.architecture.*`""
-  },
-  @{
-    Prefix = "backend/src/test/java/com/admaal/resolvo/architecture/"
-    Command = "$Gradle test -Pfast --console=plain --tests `"com.admaal.resolvo.architecture.*`""
-  },
-  @{
-    Prefix = "backend/src/main/java/com/admaal/resolvo/infrastructure/"
-    Command = "$Gradle test -Pfast --console=plain"
-  },
-  @{
-    Prefix = "backend/src/test/java/com/admaal/resolvo/infrastructure/"
-    Command = "$Gradle test -Pfast --console=plain"
-  },
-  @{
-    Prefix = "frontend/"
-    Command = "cd frontend && npm test"
-  }
-)
-$FullCommands = @(
-  "$Gradle test --console=plain"
-)
-# `red <test>`: corre esa clase de test sin -Pfast (con Spring y Docker) y anota el RED si falla.
-# {clase} es la clase Java que sale de la ruta (backend/src/test/java/a/b/FooTest.java -> a.b.FooTest).
-$RedCommand = "$Gradle test --console=plain --tests `"{clase}`""
-$MutationCommand = "$Gradle pitest --console=plain"
-# stryker | pit
-$MutationTool = "pit"
-# Solo stryker.
-$MutationRoot = ""
-# backend/build.gradle.kts solo activa enableDefaultIncrementalAnalysis si recibe -PpitIncremental.
-$PitIncrementalArg = "-PpitIncremental=true"
-$DomainPaths = @(
-  "backend/src/main/java/com/admaal/resolvo/domain/",
-  "backend/src/main/java/com/admaal/resolvo/application/"
-)
-# <<< config del proyecto
+. $configPath
+if (-not (Get-Variable -Name MutationInFull -ErrorAction SilentlyContinue)) { $MutationInFull = $true }
+if (-not (Get-Variable -Name RedExemptPatterns -ErrorAction SilentlyContinue)) { $RedExemptPatterns = @() }
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 Set-Location $repoRoot
-$timingLog = Join-Path (Join-Path (Join-Path $repoRoot ".cursor") "hooks") "gate-timings.log"
-# Evidencia del RED. Se versiona para que se pueda leer en otra maquina o en el PR.
-$redLog = Join-Path (Join-Path $repoRoot ".cursor") "red.log"
-# Fuera del bloque de config: gates.tests.ps1 sustituye ese bloque y esta regla tiene que seguir ahi.
-$TestFilePattern = '(?i)(\.(test|spec)\.[^/]+|_test\.[^/]+|Test\.(kt|java)$|__tests__/|(^|/)test/)'
+$timingLog = Join-Path (Join-Path (Join-Path $repoRoot ".valla") "hooks") "gate-timings.log"
+# Evidencia del RED. Se versiona para que el verificador la vea en otra maquina o en el PR.
+$redLog = Join-Path (Join-Path $repoRoot ".valla") "red.log"
 $timingDir = Split-Path $timingLog
 if (-not (Test-Path $timingDir)) {
   New-Item -ItemType Directory -Path $timingDir -Force | Out-Null
@@ -92,8 +40,8 @@ if ($LASTEXITCODE -eq 0 -and $parsedSha) {
   $script:headSha = ([string]$parsedSha).Trim()
 }
 
-if ($Mode -ne "fast" -and $Mode -ne "full" -and $Mode -ne "ci" -and $Mode -ne "red") {
-  Write-Output "Uso: gates.ps1 fast [ruta] | full | ci | red <test>"
+if ($Mode -ne "fast" -and $Mode -ne "full" -and $Mode -ne "ci" -and $Mode -ne "verify") {
+  Write-Output "Uso: gates.ps1 fast [ruta] | full | ci | verify"
   exit 1
 }
 
@@ -105,16 +53,21 @@ function Test-Todo([string]$command) {
   return [string]::IsNullOrWhiteSpace($command) -or $command -match '(?i)\bTODO[-A-Z0-9]*'
 }
 
+function Test-HasTodoMarker([string]$value) {
+  return (-not [string]::IsNullOrWhiteSpace($value)) -and ($value -match '(?i)\bTODO[-A-Z0-9]*')
+}
+
 function Test-IsTestFile([string]$relative) {
   return $relative -match $TestFilePattern
 }
 
-function Add-RedLine([string]$route, $code, [string]$modo = "fast") {
+function Add-RedLine([string]$route, $code) {
   $stamp = Get-Date -Format "yyyy-MM-ddTHH:mm:ss"
-  Add-Content -Path $redLog -Value "$stamp $modo $script:headSha RED $route exit=$code" -Encoding utf8 -ErrorAction SilentlyContinue
+  Add-Content -Path $redLog -Value "$stamp fast $script:headSha RED $route exit=$code" -Encoding utf8 -ErrorAction SilentlyContinue
 }
 
-function Invoke-Gate([string]$name, [string]$command) {
+# -Expected: un fallo es el resultado buscado (la repeticion del RED); no marca el gate.
+function Invoke-Gate([string]$name, [string]$command, [switch]$Expected) {
   if (Test-Todo $command) {
     $script:todoLeft = $true
     $log.Add("OMITIDO ${name}: marcador sin rellenar ($command)")
@@ -140,7 +93,7 @@ function Invoke-Gate([string]$name, [string]$command) {
   $log.Add("<< ${name}: $ms ms (exit $code)")
   $stamp = Get-Date -Format "yyyy-MM-ddTHH:mm:ss"
   Add-Content -Path $timingLog -Value "$stamp $Mode $script:headSha $name $ms ms exit=$code" -Encoding utf8 -ErrorAction SilentlyContinue
-  if ($code -ne 0) {
+  if ($code -ne 0 -and -not $Expected) {
     $script:failed = $true
     $tail = @(Get-Content -Path $outFile -Tail 80 -ErrorAction SilentlyContinue)
     foreach ($line in $tail) { $log.Add([string]$line) }
@@ -220,7 +173,9 @@ function Get-MutationInvocation([string]$gateMode, [string[]]$domainFiles) {
     return $MutationCommand
   }
   if ($MutationTool -eq "pit") {
-    return "$MutationCommand $PitIncrementalArg"
+    $arg = ([string]$PitIncrementalArg).Trim()
+    if ($arg) { return "$MutationCommand $arg" }
+    return $MutationCommand
   }
   $prod = New-Object System.Collections.Generic.List[string]
   foreach ($file in @($domainFiles)) {
@@ -230,14 +185,11 @@ function Get-MutationInvocation([string]$gateMode, [string[]]$domainFiles) {
     $rel = Get-StrykerRelative $file
     if ($rel -match '(?i)\.(test|spec)\.(ts|tsx|js|jsx)$') { continue }
     if ($rel -match '(^|/)__tests__/') { continue }
-    # Solo codigo: un README.md u otro fichero del dominio no se puede mutar.
-    if ($rel -notmatch '(?i)\.(ts|tsx|js|jsx|mts|cts|mjs|cjs)$') { continue }
     if (-not $prod.Contains($rel)) { $prod.Add($rel) }
   }
-  # npx y pnpm (>= 7) pasan los flags directamente a Stryker; npm run necesita `--`.
-  # pnpm 10 reenvia un `--` literal y Stryker falla con "too many arguments for 'run'".
+  # npx pasa los flags directamente a Stryker; npm run necesita `--`.
   $sep = " --"
-  if ($MutationCommand -match '^\s*(npx|pnpm(\.cmd)?)\b') { $sep = "" }
+  if ($MutationCommand -match '^\s*npx\b') { $sep = "" }
   if ($prod.Count -eq 0) {
     return "$MutationCommand$sep --incremental"
   }
@@ -252,46 +204,15 @@ function Write-GateResult {
   Add-Content -Path $timingLog -Value "$stamp $Mode $script:headSha RESULT 0 ms exit=$resultExit" -Encoding utf8 -ErrorAction SilentlyContinue
 }
 
-function Get-ClaseDeTest([string]$relative) {
-  $match = [regex]::Match($relative, '(?:^|/)src/test/(?:java|kotlin)/(.+)\.(?:java|kt)$')
-  if (-not $match.Success) { return $null }
-  return $match.Groups[1].Value.Replace("/", ".")
-}
-
-if ($Mode -eq "red") {
-  # Un RED que el gate rapido no ve (tests full): se corre solo esa clase y se anota si falla.
-  $routes = @($Route | Where-Object { $_ } | ForEach-Object { ([string]$_).Replace("\", "/").TrimStart("/") })
-  if ($routes.Count -ne 1 -or -not (Test-IsTestFile $routes[0])) {
-    Write-Output "Uso: gates.ps1 red <ruta de un fichero de test>"
-    exit 1
-  }
-  $relative = $routes[0]
-  if (-not (Get-Variable -Name RedCommand -ErrorAction SilentlyContinue) -or (Test-Todo $RedCommand)) {
-    Write-Output "OMITIDO red: falta `$RedCommand en el bloque de config"
-    exit 1
-  }
-  $clase = Get-ClaseDeTest $relative
-  if ($RedCommand.Contains("{clase}") -and -not $clase) {
-    Write-Output "red: no se de que clase es $relative"
-    exit 1
-  }
-  $command = $RedCommand.Replace("{clase}", [string]$clase).Replace("{ruta}", $relative)
-  $code = Invoke-Gate "red[$relative]" $command
-  foreach ($line in $log) { Write-Output $line }
-  if ($null -ne $code -and $code -ne 0) {
-    Add-RedLine $relative $code "red"
-    Write-Output "RED anotado en .cursor/red.log: $relative (exit $code)"
-    exit 0
-  }
-  Write-Output "El test pasa: no hay RED que anotar."
-  exit 1
-}
-
-if ($Mode -eq "fast") {
-  $null = Invoke-Gate "lint" $LintCommand
+# -Replay: solo las pasadas de test, con nombre replay-*, sin lint, sin lineas RED
+# y sin marcar el gate si fallan. Devuelve si alguna pasada fallo.
+function Invoke-Fast([string[]]$routeArgs, [switch]$Replay) {
+  $anyFailed = $false
+  $prefixName = if ($Replay) { "replay-" } else { "" }
+  if (-not $Replay) { Invoke-Gate "lint" $LintCommand | Out-Null }
   # Una pasada por cada prefijo de $FastRoutes que toque alguna ruta, en el orden
   # de $FastRoutes. La suite por defecto solo si alguna ruta no encaja (o no hay rutas).
-  $routes = @($Route | Where-Object { $_ } | ForEach-Object { ([string]$_).Replace("\", "/").TrimStart("/") })
+  $routes = @($routeArgs | Where-Object { $_ } | ForEach-Object { ([string]$_).Replace("\", "/").TrimStart("/") })
   $matched = New-Object System.Collections.Generic.List[int]
   $needDefault = $routes.Count -eq 0
   foreach ($relative in $routes) {
@@ -309,8 +230,10 @@ if ($Mode -eq "fast") {
   for ($k = 0; $k -lt $FastRoutes.Count; $k++) {
     if ($matched.Contains($k)) {
       $prefix = [string]$FastRoutes[$k].Prefix
-      $code = Invoke-Gate "test[$prefix]" ([string]$FastRoutes[$k].Command)
+      $code = Invoke-Gate "${prefixName}test[$prefix]" ([string]$FastRoutes[$k].Command) -Expected:$Replay
       if ($null -ne $code -and $code -ne 0) {
+        $anyFailed = $true
+        if ($Replay) { continue }
         foreach ($relative in $routes) {
           if ($relative.StartsWith($prefix) -and (Test-IsTestFile $relative)) {
             Add-RedLine $relative $code
@@ -320,8 +243,8 @@ if ($Mode -eq "fast") {
     }
   }
   if ($needDefault) {
-    $code = Invoke-Gate "test" $FastTestCommand
-    if ($null -ne $code -and $code -ne 0) {
+    $code = Invoke-Gate "${prefixName}test" $FastTestCommand -Expected:$Replay
+    if ($null -ne $code -and $code -ne 0 -and -not $Replay) {
       foreach ($relative in $routes) {
         $hit = $false
         for ($k = 0; $k -lt $FastRoutes.Count; $k++) {
@@ -331,30 +254,227 @@ if ($Mode -eq "fast") {
         if (-not $hit -and (Test-IsTestFile $relative)) { Add-RedLine $relative $code }
       }
     }
+    if ($null -ne $code -and $code -ne 0) { $anyFailed = $true }
   }
+  return $anyFailed
+}
+
+# --- verify: las comprobaciones mecanicas que antes hacia el verificador ---------
+
+function Get-BaseRef {
+  if (Test-GitRef "origin/main") { return "origin/main" }
+  if (Test-GitRef "origin/master") { return "origin/master" }
+  if ($env:GITHUB_BASE_SHA -and (Test-GitRef $env:GITHUB_BASE_SHA)) { return $env:GITHUB_BASE_SHA }
+  return $null
+}
+
+# Nombres de los comandos obligatorios de gates.config.ps1 que siguen en TODO.
+function Get-TodoNames {
+  $names = @()
+  if (Test-Todo $LintCommand) { $names += "LintCommand" }
+  if (Test-Todo $FastTestCommand) { $names += "FastTestCommand" }
+  foreach ($r in @($FastRoutes)) {
+    if ((Test-Todo ([string]$r.Prefix)) -or (Test-Todo ([string]$r.Command))) { $names += "FastRoutes"; break }
+  }
+  foreach ($c in @($FullCommands)) { if (Test-Todo ([string]$c)) { $names += "FullCommands"; break } }
+  $tool = ([string]$MutationTool).Trim().ToLowerInvariant()
+  if (Test-Todo $tool) {
+    $names += "MutationTool"
+  } elseif ($tool -ne "none") {
+    if (Test-Todo $MutationCommand) { $names += "MutationCommand" }
+    foreach ($d in @($DomainPaths)) { if (Test-Todo ([string]$d)) { $names += "DomainPaths"; break } }
+    if (($tool -eq "stryker") -and (Test-Todo ([string]$MutationRoot))) { $names += "MutationRoot" }
+    if (($tool -eq "pit") -and (Test-HasTodoMarker ([string]$PitIncrementalArg))) { $names += "PitIncrementalArg" }
+  }
+  foreach ($p in @($RedExemptPatterns)) {
+    if (Test-HasTodoMarker ([string]$p)) { $names += "RedExemptPatterns"; break }
+  }
+  return $names
+}
+
+function Test-IsDocPath([string]$relative) {
+  return $relative -match '(?i)\.md$' -or $relative.StartsWith("docs/")
+}
+
+# Infraestructura de la valla: hooks, adaptadores, motor, config y ficheros de git.
+# No es produccion ni tiene un test del diff que pueda ponerse en rojo. La config
+# entra aqui porque cambia comandos, no comportamiento; lo que ejecuta lo valida el
+# propio full/ci.
+function Test-IsVallaPath([string]$relative) {
+  if ($relative -match '^\.(valla|agents|claude|cursor)/') { return $true }
+  return $relative -in @("scripts/gates.ps1", "scripts/gates.tests.ps1", "scripts/gates.config.ps1", ".gitignore", ".gitattributes")
+}
+
+# Cambios no conductuales que no llevan RED: CI, lockfiles, estilos/assets y patrones del proyecto.
+function Test-IsRedExemptPath([string]$relative) {
+  if ($relative.StartsWith(".github/")) { return $true }
+  if ($relative -match '(?i)(^|/)(package-lock\.json|pnpm-lock\.yaml|yarn\.lock)$') { return $true }
+  if ($relative -match '(?i)\.(css|scss|sass|less|svg|png|jpe?g|webp|gif|ico|woff2?|ttf|eot)$') { return $true }
+  foreach ($pattern in @($RedExemptPatterns)) {
+    $rx = [string]$pattern
+    if ($rx -and -not (Test-HasTodoMarker $rx) -and ($relative -match $rx)) { return $true }
+  }
+  return $false
+}
+
+# Rutas con una linea RED que red.log tiene ahora y no tenia en la base.
+function Get-AddedRedRoutes([string]$base) {
+  $now = @()
+  if (Test-Path $redLog) { $now = @(Get-Content -Path $redLog -Encoding utf8 -ErrorAction SilentlyContinue) }
+  # Un proyecto migrado desde .cursor/ tiene la red.log de la base en la ruta antigua.
+  $before = @(& git show "${base}:.valla/red.log" 2>$null)
+  if ($LASTEXITCODE -ne 0) { $before = @(& git show "${base}:.cursor/red.log" 2>$null) }
+  if ($LASTEXITCODE -ne 0) { $before = @() }
+  $seen = New-Object System.Collections.Generic.HashSet[string]
+  foreach ($line in $before) { [void]$seen.Add(([string]$line).Trim()) }
+  $routes = @()
+  foreach ($line in $now) {
+    $text = ([string]$line).Trim()
+    if (-not $text -or $seen.Contains($text)) { continue }
+    $m = [regex]::Match($text, '\sRED\s+(\S+)\s+exit=')
+    if ($m.Success) { $routes += $m.Groups[1].Value }
+  }
+  return $routes
+}
+
+# El full vale si hay un RESULT exit=0 del HEAD actual y ningun fichero del diff es posterior.
+function Test-FullIsFresh([string[]]$files) {
+  if (-not (Test-Path $timingLog)) { return $false }
+  $pattern = '^(\S+) (full|ci) ' + [regex]::Escape($script:headSha) + ' RESULT 0 ms exit=0$'
+  $last = @(Get-Content -Path $timingLog -Encoding utf8 -ErrorAction SilentlyContinue | Where-Object { $_ -match $pattern }) | Select-Object -Last 1
+  if (-not $last) { return $false }
+  $stamp = [datetime]::MinValue
+  $raw = ([regex]::Match([string]$last, $pattern)).Groups[1].Value
+  if (-not [datetime]::TryParseExact($raw, "yyyy-MM-ddTHH:mm:ss", [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::None, [ref]$stamp)) { return $false }
+  foreach ($f in $files) {
+    $path = Join-Path $repoRoot $f
+    if ((Test-Path -LiteralPath $path) -and (Get-Item -LiteralPath $path).LastWriteTime -gt $stamp) { return $false }
+  }
+  return $true
+}
+
+function Test-InGitRef([string]$ref, [string]$relative) {
+  & git cat-file -e "${ref}:$relative" 2>$null
+  return $LASTEXITCODE -eq 0
+}
+
+# Solo en CI: vuelve la produccion del diff a la base, deja los tests de HEAD y exige
+# que sus pasadas fallen. Si pasan sin el codigo nuevo, el test no demuestra nada.
+function Invoke-RedReplay([string]$base, [string[]]$code) {
+  $prod = @($code | Where-Object { -not (Test-IsTestFile $_) })
+  $tests = @($code | Where-Object { (Test-IsTestFile $_) -and (Test-Path -LiteralPath (Join-Path $repoRoot $_)) })
+  if ($prod.Count -eq 0 -or $tests.Count -eq 0) {
+    $log.Add("OK verify: el diff no tiene produccion y tests a la vez; no hay RED que repetir")
+    return
+  }
+  $from = ([string](& git merge-base $base HEAD 2>$null)).Trim()
+  if (-not $from) { $from = $base }
+  $sw = [Diagnostics.Stopwatch]::StartNew()
+  $replayFailed = $false
+  try {
+    foreach ($f in $prod) {
+      if (Test-InGitRef $from $f) {
+        & git checkout $from -- $f 2>$null | Out-Null
+      } else {
+        Remove-Item -LiteralPath (Join-Path $repoRoot $f) -Force -ErrorAction SilentlyContinue
+      }
+    }
+    $replayFailed = Invoke-Fast $tests -Replay
+  } finally {
+    foreach ($f in $prod) {
+      if (Test-InGitRef "HEAD" $f) {
+        & git checkout HEAD -- $f 2>$null | Out-Null
+      } else {
+        & git rm -q --cached --ignore-unmatch -- $f 2>$null | Out-Null
+        Remove-Item -LiteralPath (Join-Path $repoRoot $f) -Force -ErrorAction SilentlyContinue
+      }
+    }
+  }
+  $sw.Stop()
+  if ($replayFailed) {
+    $log.Add("OK verify: RED reproducido en CI ($($sw.ElapsedMilliseconds) ms)")
+  } else {
+    $script:failed = $true
+    $log.Add("FALLO verify: los tests del diff pasan sin el codigo nuevo; el RED no se reproduce ($($tests -join ', '))")
+  }
+}
+
+function Invoke-Verify {
+  $base = Get-BaseRef
+  if (-not $base) {
+    $script:failed = $true
+    $log.Add("FALLO verify: no encuentro la rama base (origin/main, origin/master o GITHUB_BASE_SHA)")
+    return
+  }
+  $todo = @(Get-TodoNames)
+  if ($todo.Count -gt 0) {
+    $script:failed = $true
+    $log.Add("FALLO verify: quedan TODO en scripts/gates.config.ps1: $($todo -join ', ')")
+  }
+  $files = @(Get-ChangedFiles | ForEach-Object { ([string]$_).Replace("\", "/") } | Where-Object { $_ -ne ".valla/red.log" -and $_ -ne ".cursor/red.log" } | Select-Object -Unique)
+  $code = @($files | Where-Object { -not (Test-IsDocPath $_) -and -not (Test-IsVallaPath $_) })
+  $diffTests = @($code | Where-Object { Test-IsTestFile $_ })
+  $redRequired = @($code | Where-Object { (Test-IsTestFile $_) -or -not (Test-IsRedExemptPath $_) })
+  $skipRed = ($env:VALLA_SKIP_RED -eq "1") -or ($env:VALLA_SKIP_RED -eq "true")
+  if ($skipRed) {
+    $log.Add("OK verify: RED omitido por VALLA_SKIP_RED (etiqueta de PR)")
+  } elseif ($redRequired.Count -eq 0) {
+    $log.Add("OK verify: el diff contra $base solo toca documentacion, la valla o rutas exentas; el RED no aplica")
+  } else {
+    $red = @(Get-AddedRedRoutes $base | Where-Object { $diffTests -contains $_ })
+    if ($red.Count -eq 0) {
+      $script:failed = $true
+      $log.Add("FALLO verify: el diff contra $base no anade a .valla/red.log ninguna linea RED de un test del diff (tests del diff: $(if ($diffTests.Count) { $diffTests -join ', ' } else { 'ninguno' }))")
+    } else {
+      $log.Add("OK verify: RED observado de $($red -join ', ')")
+    }
+  }
+  if ($env:GITHUB_ACTIONS -eq "true") {
+    if (-not $skipRed -and $redRequired.Count -gt 0) { Invoke-RedReplay $base $code }
+    $log.Add("OK verify: en CI la suite la corre el modo ci")
+  } elseif (Test-FullIsFresh $files) {
+    $log.Add("OK verify: full en verde para $script:headSha y sin cambios posteriores")
+  } else {
+    $existing = @($code | Where-Object { Test-Path -LiteralPath (Join-Path $repoRoot $_) })
+    $log.Add("verify: full no esta al dia; fast una vez con $($existing.Count) rutas")
+    Invoke-Fast $existing | Out-Null
+  }
+}
+
+if ($Mode -eq "fast") {
+  Invoke-Fast $Route | Out-Null
+} elseif ($Mode -eq "verify") {
+  Invoke-Verify
 } else {
   $i = 0
   foreach ($c in $FullCommands) {
     $i++
-    $null = Invoke-Gate "full-$i" $c
+    Invoke-Gate "full-$i" $c
   }
-  $domainFiles = @(Get-ChangedDomainFiles)
-  $domainTodo = @($DomainPaths | Where-Object { Test-Todo ([string]$_) }).Count -gt 0
-  $rootTodo = ($MutationTool -eq "stryker") -and (Test-Todo ([string]$MutationRoot))
-  $rootTodo = $rootTodo -or (($MutationTool -eq "pit") -and (Test-Todo ([string]$PitIncrementalArg)))
-  if ((Test-Todo $MutationCommand) -or (Test-Todo ([string]$MutationTool)) -or $domainTodo -or $rootTodo) {
-    $script:todoLeft = $true
-    $log.Add("OMITIDO mutation: marcador sin rellenar")
-  } elseif ($Mode -ne "ci" -and $domainFiles.Count -eq 0) {
-    $log.Add("Mutation omitida: el dominio no cambio.")
+  $tool = ([string]$MutationTool).Trim().ToLowerInvariant()
+  if ($tool -eq "none") {
+    $log.Add("Mutation desactivada en gates.config.ps1 (MutationTool=none).")
   } else {
-    $mutationCmd = Get-MutationInvocation $Mode $domainFiles
-    $log.Add("CMD mutation: $mutationCmd")
-    $null = Invoke-Gate "mutation" $mutationCmd
+    $domainFiles = @(Get-ChangedDomainFiles)
+    $domainTodo = @($DomainPaths | Where-Object { Test-Todo ([string]$_) }).Count -gt 0
+    $rootTodo = ($tool -eq "stryker") -and (Test-Todo ([string]$MutationRoot))
+    $rootTodo = $rootTodo -or (($tool -eq "pit") -and (Test-HasTodoMarker ([string]$PitIncrementalArg)))
+    if ((Test-Todo $MutationCommand) -or (Test-Todo $tool) -or $domainTodo -or $rootTodo) {
+      $script:todoLeft = $true
+      $log.Add("OMITIDO mutation: marcador sin rellenar")
+    } elseif ($Mode -ne "ci" -and -not [bool]$MutationInFull) {
+      $log.Add("Mutation omitida en full (MutationInFull=false); corre en ci.")
+    } elseif ($Mode -ne "ci" -and $domainFiles.Count -eq 0) {
+      $log.Add("Mutation omitida: el dominio no cambio.")
+    } else {
+      $mutationCmd = Get-MutationInvocation $Mode $domainFiles
+      $log.Add("CMD mutation: $mutationCmd")
+      Invoke-Gate "mutation" $mutationCmd
+    }
   }
   if ($script:todoLeft) {
     $script:failed = $true
-    $log.Add("FALLO marcadores: rellena los TODO de scripts/gates.ps1")
+    $log.Add("FALLO marcadores: rellena los TODO de scripts/gates.config.ps1")
   }
   Write-GateResult
 }

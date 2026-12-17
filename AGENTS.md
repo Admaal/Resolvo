@@ -38,27 +38,26 @@ Cada principio tiene una comprobación mecánica. Un principio sin comprobación
 
 - El dominio no importa Spring, JPA, Hibernate ni Spring AI, ni depende de `application`, `infrastructure` o `bootstrap`. Comprobación: `DomainPurityTest.elDominioNoDependeDeSpringJpaNiSpringAi` (ADR-0002).
 - `application` no importa `infrastructure`, `bootstrap`, Spring ni JPA. Comprobación: `ApplicationBoundaryTest.laAplicacionSoloDependeDelDominio` (ADR-0002).
-- Toda clase nueva de `domain` o `application` nace con test, y PIT la cubre al 80 %. Comprobación: gate `mutation` en `scripts/gates.ps1 full`.
+- Toda clase nueva de `domain` o `application` nace con test, y PIT la cubre al 80 %. Comprobación: gate `mutation` en `scripts/gates.ps1 ci`.
 - Ningún test se debilita para pasar: ni `skip`, ni assertions fuera, ni umbrales rebajados.
 
 ## Valla
 
 1. **Pureza de dominio:** los dos tests de ArchUnit de arriba. Falla en el gate, no en la review.
-2. **TDD:** un test en rojo antes de la producción. `gates.ps1 fast` anota la línea `RED` en `.cursor/red.log`; para un test `full`, `scripts/gates.ps1 red <ruta del test>` lo lanza y anota la línea solo si falla. `red.log` es local: la evidencia del RED va en la descripción del PR y en la bitácora.
-3. **Mutation testing** solo de `domain` y `application`, umbral 80 %, `failWhenNoMutations` activo: `backend\gradlew.bat -p backend pitest`. El gate `mutation` solo corre si el diff toca esas rutas.
-4. **Hooks** (PowerShell, `$ErrorActionPreference = "Continue"`). `.cursor/`, `.claude/` y `CLAUDE.md` no se versionan: los hooks, sus tests y el subagente verificador viven en la máquina de trabajo.
-   - Dos formatos, `.cursor/hooks.json` y `.claude/settings.json`, que llaman a los mismos scripts de `.cursor/hooks/` (`-Cliente claude` para Claude Code). Resuelven la raíz por la ruta escrita o por el `cwd`, así que también corren en un worktree.
-   - `postToolUse` (matcher `Write`): `scripts/gates.ps1 fast <ruta>`, que elige los tests por la ruta. Techo: 30 s. Las rutas `infrastructure/` van con `-Pfast` (sin Docker); las de `frontend/` lanzan `npm test`.
-   - `stop`: si hay cambios, `scripts/gates.ps1 full`. Techo: 300 s. `loop_limit`: 3. Puede coincidir con un `gates.ps1 full` lanzado a mano y pisarle `build/test-results`: no lances uno a mano justo antes de terminar el turno.
-   - `beforeShellExecution`: `guard-shell.ps1` bloquea `git reset --hard`, `git checkout` con ruta (también `git checkout -b`: usa `git switch -c`), `git clean -fd`, `rm -rf` y `Remove-Item -Recurse` dentro del repo, y el push directo a `main` si existe `.cursor/proteger-main`.
-   - Duración de cada gate en `.cursor/hooks/gate-timings.log`.
-5. **CI** ([ci.yml](.github/workflows/ci.yml)): `scripts/gates.ps1 ci` con caché de Gradle y, en paralelo, Vitest, los tests de `gates.ps1` en pwsh sobre Linux y el E2E ([e2e.yml](.github/workflows/e2e.yml), reutilizable). El job agregador `Gate obligatorio` exige los cuatro (enmienda de ADR-0010). Permisos `contents: read`, actions fijadas por SHA y [dependabot.yml](.github/dependabot.yml) cada lunes.
+2. **TDD:** un test en rojo antes de la producción. `gates.ps1 fast` anota la línea `RED` en `.valla/red.log` (versionado con `merge=union`). En PRs, `gates.ps1 verify` exige esa evidencia y en CI reproduce el RED (salvo rutas exentas o etiqueta `sin-red`).
+3. **Mutation testing** solo de `domain` y `application`, umbral 80 %, `failWhenNoMutations` activo: `backend\gradlew.bat -p backend pitest`. Como PIT 1.30+ no incluye historial incremental gratuito, `$MutationInFull = $false` en `scripts/gates.config.ps1`: `full` (`stop`) omite la mutación y `ci` la corre completa.
+4. **Hooks** (PowerShell, `$ErrorActionPreference = "Continue"`): la lógica común vive en `.valla/hooks/` y el adaptador de Antigravity en `.agents/` (versionados). `.cursor/`, `.claude/` y `CLAUDE.md` quedan locales y sin versionar.
+   - `postToolUse` (`write_file`/`edit_file`): `scripts/gates.ps1 fast <ruta>`, que elige los tests por ruta. Techo: 30 s. Las rutas `infrastructure/` van con `-Pfast` (sin Docker); las de `frontend/` lanzan `npm test`.
+   - `stop`: si hay cambios, `scripts/gates.ps1 full` (sin PIT), con candado en `.valla/hooks/gauntlet.lock`. Techo: 300 s.
+   - `beforeShellExecution` / `PreToolUse`: `guard-shell.ps1` bloquea comandos destructivos y escrituras manuales a `.valla/red.log`, y guarda checkpoints en `refs/valla/checkpoints/*`.
+   - Duración de cada gate en `.valla/hooks/gate-timings.log` (ignorado).
+5. **CI** ([ci.yml](.github/workflows/ci.yml)): `scripts/gates.ps1 ci` (con caché de Gradle) + `scripts/gates.ps1 verify` en PRs y, en paralelo, Vitest, `scripts/gates.tests.ps1` en pwsh sobre Linux y el E2E ([e2e.yml](.github/workflows/e2e.yml)). El job agregador `Gate obligatorio` exige los cuatro (enmienda de ADR-0010). Permisos `contents: read`, actions fijadas por SHA y [dependabot.yml](.github/dependabot.yml) cada lunes.
 6. **Rama `main`:** el repo es público (`github.com/Admaal/Resolvo`) y tiene un ruleset que exige `Gate obligatorio` y prohíbe force push y borrado, sin bypass. Los cambios llegan por rama y PR (`gh pr create`, `gh pr merge --merge`).
 
 ### Presupuestos de feedback
 
 - **Bucle rápido** (ruta de arquitectura, lint más tests): **1,8 s en caliente**, unos 7 s en frío.
-- **Gate `full` en frío:** unos **200 s** (150 s de tests y 51 s de mutación, medido el 2026-12-11), con techo de 300 s. Vigilar si los tests `full` crecen; limitan Hikari a 3 conexiones.
+- **Gate `full` en frío (sin PIT):** unos **150 s** de tests (medido el 2026-12-11; los ~51 s de PIT corren solo en `ci`), con techo de 300 s. Vigilar si los tests `full` crecen; limitan Hikari a 3 conexiones.
 - **Frontend** (`ng test`): unos 5 s.
 
 Repetir la medición: `powershell -NoProfile -File scripts/medir-bucle.ps1`. Las cifras de cada medición, en la bitácora.
@@ -66,8 +65,10 @@ Repetir la medición: `powershell -NoProfile -File scripts/medir-bucle.ps1`. Las
 ## Comandos
 
 - Rápido: `powershell -NoProfile -File scripts/gates.ps1 fast backend/src/main/java/com/admaal/resolvo/domain/Ticket.java`
-- Completo: `powershell -NoProfile -File scripts/gates.ps1 full`
-- RED de un test `full`: `powershell -NoProfile -File scripts/gates.ps1 red <ruta del test>`
+- Completo local (sin PIT): `powershell -NoProfile -File scripts/gates.ps1 full`
+- CI completo (con PIT): `powershell -NoProfile -File scripts/gates.ps1 ci`
+- Verificación antes del merge: `powershell -NoProfile -File scripts/gates.ps1 verify`
+- Config de la valla del proyecto: `scripts/gates.config.ps1` (el motor `scripts/gates.ps1` viene de `admaal-kit`)
 - Tests del backend desde la raíz: `backend\gradlew.bat -p backend test` (Windows) o `bash backend/gradlew -p backend test`
 - Mutación: `backend\gradlew.bat -p backend pitest`
 - SPA: `cd frontend && npm start` (proxy a `http://localhost:8080`). La API local necesita `RESOLVO_JWT_SECRET` de al menos 32 bytes y Postgres.

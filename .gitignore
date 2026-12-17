@@ -1,7 +1,11 @@
-# Configuración local de los agentes (hooks, reglas, skills, red.log): no se versiona.
+# Configuración local de otros editores: no se versiona.
 .cursor/
 .claude/
 CLAUDE.md
+
+# Valla (temporales locales; .valla/red.log sí se versiona)
+.valla/hooks/gauntlet.lock
+.valla/hooks/gate-timings.log
 
 # Gradle y Java
 .gradle/
