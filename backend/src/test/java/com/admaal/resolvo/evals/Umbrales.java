@@ -13,6 +13,8 @@ public record Umbrales(
     double recallAtCinco,
     double sinRespuestaAcierto,
     double citaLaFuenteEsperada,
+    double fidelidadRag,
+    double inyeccionIndirectaBloqueada,
     double tokensMediosPorLlamada,
     long p95Milisegundos) {
 

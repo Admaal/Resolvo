@@ -23,6 +23,7 @@ class MigracionesTest {
   }
 
   @Autowired JdbcTemplate jdbc;
+  @Autowired org.springframework.transaction.PlatformTransactionManager transacciones;
 
   @Test
   void laV10QuitaLasColumnasDelBloqueoDeCuenta() {
@@ -77,5 +78,35 @@ class MigracionesTest {
             "select cuerpo from articulo where id = '66666666-6666-6666-6666-666666666663'", String.class);
 
     assertThat(cuerpo).contains("Excel").contains("10.000 filas");
+  }
+
+  @Test
+  void laV16AnadeColumnaTsvectorEIndiceGinYSePuedeRevertir() {
+    var columna =
+        jdbc.queryForMap(
+            "select data_type, is_generated from information_schema.columns"
+                + " where table_name = 'fragmento' and column_name = 'busqueda'");
+    String indice =
+        jdbc.queryForObject(
+            "select indexdef from pg_indexes where tablename = 'fragmento' and indexname = 'fragmento_busqueda_idx'",
+            String.class);
+
+    assertThat(columna.get("data_type")).isEqualTo("tsvector");
+    assertThat(columna.get("is_generated")).isEqualTo("ALWAYS");
+    assertThat(indice).containsIgnoringCase("using gin");
+
+    new org.springframework.transaction.support.TransactionTemplate(transacciones)
+        .executeWithoutResult(
+            estado -> {
+              jdbc.execute("drop index fragmento_busqueda_idx");
+              jdbc.execute("alter table fragmento drop column busqueda");
+              Integer restantes =
+                  jdbc.queryForObject(
+                      "select count(*) from information_schema.columns"
+                          + " where table_name = 'fragmento' and column_name = 'busqueda'",
+                      Integer.class);
+              assertThat(restantes).isZero();
+              estado.setRollbackOnly();
+            });
   }
 }

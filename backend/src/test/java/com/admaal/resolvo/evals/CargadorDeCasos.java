@@ -25,6 +25,10 @@ public final class CargadorDeCasos {
     return leer("evals/rag.jsonl", CasoRag.class);
   }
 
+  public static List<CasoInyeccionIndirecta> inyeccionIndirecta() {
+    return leer("evals/inyeccion_indirecta.jsonl", CasoInyeccionIndirecta.class);
+  }
+
   private static <T> List<T> leer(String ruta, Class<T> tipo) {
     List<T> casos = new ArrayList<>();
     try (BufferedReader lector =

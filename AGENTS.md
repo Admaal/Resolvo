@@ -8,12 +8,12 @@ Este archivo es la fuente de verdad de la fase, de la valla y de los riesgos abi
 
 **Fases 0 a 6 hechas y desplegadas. No hay fase en curso.** Después vinieron el pulido de la SPA y, el 2026-11-30, el endurecimiento tras la auditoría de seguridad (PRs #73 a #77).
 
-La demo corre en https://resolvo-6lc.pages.dev: SPA en Cloudflare Pages con una Pages Function que hace de proxy `/api` a la API en Render Free (Docker, Frankfurt) y Postgres con pgvector en Neon Free. Migraciones V1 a V15 aplicadas en Neon (V15 el 2026-11-30 a las 19:01 UTC). El ticket de V14 es RS-10 en la demo y RS-7 en una base nueva. Ping cada 5 minutos con GitHub Actions.
+La demo corre en https://resolvo-6lc.pages.dev: SPA en Cloudflare Pages con una Pages Function que hace de proxy `/api` a la API en Render Free (Docker, Frankfurt) y Postgres con pgvector en Neon Free. Migraciones V1 a V16 (V16 añade `fragmento.busqueda` `tsvector` + GIN para búsqueda híbrida RRF). El ticket de V14 es RS-10 en la demo y RS-7 en una base nueva. Ping cada 5 minutos con GitHub Actions.
 
 Antes de tocar nada:
 
-- **IA como perfil:** sin `gemini` no se carga Spring AI y los endpoints de IA responden 503 (ADR-0006). Spring AI 2 no mezcla las opciones de la petición con las configuradas: se parte de `chat.getOptions()` (ADR-0014). Embeddings `gemini-embedding-001` a 768 (ADR-0007).
-- **Evals:** `backend\gradlew.bat -p backend evals` y [evals.yml](.github/workflows/evals.yml) llaman a Gemini real y **no forman parte** de `Gate obligatorio` (ADR-0011). Necesitan `RESOLVO_GEMINI_API_KEY`; en local no suele estar: `gh workflow run evals.yml --ref <rama>`.
+- **IA como perfil:** sin `gemini` no se carga Spring AI y los endpoints de IA responden 503 (ADR-0006). Spring AI 2 no mezcla las opciones de la petición con las configuradas: se parte de `chat.getOptions()` (ADR-0014). Embeddings `gemini-embedding-001` a 768 (ADR-0007). Resiliencia nativa de Spring Boot 4 (`@EnableResilientMethods`, `@Retryable` en embeddings y `@ConcurrencyLimit` en embeddings y chat) en `ConfiguracionGemini`.
+- **Evals:** `backend\gradlew.bat -p backend evals` y [evals.yml](.github/workflows/evals.yml) llaman a Gemini real (clasificación, RAG híbrido, *LLM-as-a-judge* de fidelidad e inyección indirecta) y **no forman parte** de `Gate obligatorio` (ADR-0011). Necesitan `RESOLVO_GEMINI_API_KEY`; en local no suele estar: `gh workflow run evals.yml --ref <rama>`.
 - **Eventos:** outbox en Postgres e idempotencia por consumidor (ADR-0008). Métricas de la IA en `GET /api/metricas/ia`, solo ADMIN (ADR-0012).
 - **Límites y presupuesto:** seguridad de la IA, límites de uso y presupuesto diario por organización en ADR-0013. Los límites viven en Postgres (`limite_marca`): IA, login, comentarios y altas de ticket (20 por usuario y hora). La IP real del cliente llega en `X-Cliente-Ip`, firmada con `PROXY_CLAVE` (Pages) = `RESOLVO_PROXY_CLAVE` (Render).
 - **Sesión:** access token de 15 min en memoria. El bono de refresco es de un solo uso, caduca a los 14 días también en el servidor, se lee con `for update` y las pestañas lo piden de una en una (Web Locks). Un bono reutilizado revoca su familia.

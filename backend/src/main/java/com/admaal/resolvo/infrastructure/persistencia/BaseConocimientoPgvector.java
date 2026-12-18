@@ -106,20 +106,114 @@ public class BaseConocimientoPgvector implements BaseConocimiento {
         fuenteId);
   }
 
+  /** Constante clasica de Reciprocal Rank Fusion (Cormack et al.). */
+  private static final int RRF_K = 60;
+
   /**
-   * Busqueda exacta dentro de la organizacion. Ordenar por la expresion pelada usaria el indice
-   * HNSW, que filtra por organizacion despues de elegir los vecinos: con otra organizacion mucho
-   * mayor devolveria pocas filas o ninguna. El "+ 0" impide usar el indice y obliga a filtrar
-   * primero; con cientos o pocos miles de fragmentos por organizacion es barato.
+   * Busqueda hibrida dentro de la organizacion: combina similitud vectorial exacta (el "+ 0" impide
+   * usar el indice HNSW y obliga a filtrar primero por organizacion) con busqueda lexica en espanol
+   * ({@code tsvector} + GIN) mediante RRF. Sin texto de consulta, hace solo busqueda vectorial.
    */
   @Override
   public List<Fragmento> buscar(
       OrganizacionId organizacionId,
       Embedding consulta,
+      String textoConsulta,
       int k,
       UUID excluirFuenteId,
       double distanciaMaxima) {
     String vector = literal(consulta);
+    if (textoConsulta == null || textoConsulta.isBlank()) {
+      return buscarVectorial(organizacionId, vector, k, excluirFuenteId, distanciaMaxima);
+    }
+    int candidatos = Math.max(k * 4, 20);
+    return jdbc.query(
+        """
+        with
+          consultas as (
+            select
+              plainto_tsquery('spanish', ?) as exacta,
+              nullif(replace(plainto_tsquery('spanish', ?)::text, ' & ', ' | '), '')::tsquery as amplia
+          ),
+          vectorial as (
+            select
+              id,
+              (embedding <=> ?::vector) + 0 as distancia,
+              row_number() over (order by (embedding <=> ?::vector) + 0, id) as rango_vec
+            from fragmento
+            where organizacion_id = ? and fuente_id <> ?
+              and (embedding <=> ?::vector) + 0 <= ?
+            order by distancia, id
+            limit ?
+          ),
+          lexica as (
+            select
+              f.id,
+              ts_rank_cd(f.busqueda, c.amplia) as puntaje_fts,
+              row_number() over (
+                order by
+                  case when c.exacta <> ''::tsquery and f.busqueda @@ c.exacta then 1 else 0 end desc,
+                  ts_rank_cd(f.busqueda, c.amplia) desc,
+                  (f.embedding <=> ?::vector) + 0,
+                  f.id
+              ) as rango_fts
+            from fragmento f
+            cross join consultas c
+            where f.organizacion_id = ? and f.fuente_id <> ?
+              and c.amplia is not null
+              and (
+                (c.exacta <> ''::tsquery and f.busqueda @@ c.exacta)
+                or (
+                  (f.embedding <=> ?::vector) + 0 <= ?
+                  and f.busqueda @@ c.amplia
+                )
+              )
+            order by rango_fts
+            limit ?
+          ),
+          fusion as (
+            select
+              coalesce(v.id, l.id) as id,
+              coalesce(1.0 / (? + v.rango_vec), 0.0)
+                + coalesce(1.0 / (? + l.rango_fts), 0.0) as rrf,
+              coalesce(l.puntaje_fts, 0.0) as puntaje_fts
+            from vectorial v
+            full outer join lexica l on l.id = v.id
+          )
+        select f.id, f.organizacion_id, f.fuente, f.fuente_id, f.titulo, f.texto
+        from fusion u
+        join fragmento f on f.id = u.id
+        order by u.rrf desc, u.puntaje_fts desc, (f.embedding <=> ?::vector) + 0, f.id
+        limit ?
+        """,
+        BaseConocimientoPgvector::leerFragmento,
+        textoConsulta,
+        textoConsulta,
+        vector,
+        vector,
+        organizacionId.valor(),
+        excluirFuenteId,
+        vector,
+        distanciaMaxima,
+        candidatos,
+        vector,
+        organizacionId.valor(),
+        excluirFuenteId,
+        vector,
+        distanciaMaxima,
+        candidatos,
+        RRF_K,
+        RRF_K,
+        vector,
+        k);
+  }
+
+  private List<Fragmento> buscarVectorial(
+      OrganizacionId organizacionId,
+      String vector,
+      int k,
+      UUID excluirFuenteId,
+      double distanciaMaxima) {
     return jdbc.query(
         """
         select id, organizacion_id, fuente, fuente_id, titulo, texto
@@ -129,20 +223,24 @@ public class BaseConocimientoPgvector implements BaseConocimiento {
         order by (embedding <=> ?::vector) + 0
         limit ?
         """,
-        (fila, numero) ->
-            new Fragmento(
-                new FragmentoId(fila.getObject("id", UUID.class)),
-                new OrganizacionId(fila.getObject("organizacion_id", UUID.class)),
-                FuenteConocimiento.valueOf(fila.getString("fuente")),
-                fila.getObject("fuente_id", UUID.class),
-                fila.getString("titulo"),
-                fila.getString("texto")),
+        BaseConocimientoPgvector::leerFragmento,
         organizacionId.valor(),
         excluirFuenteId,
         vector,
         distanciaMaxima,
         vector,
         k);
+  }
+
+  private static Fragmento leerFragmento(java.sql.ResultSet fila, int numero)
+      throws java.sql.SQLException {
+    return new Fragmento(
+        new FragmentoId(fila.getObject("id", UUID.class)),
+        new OrganizacionId(fila.getObject("organizacion_id", UUID.class)),
+        FuenteConocimiento.valueOf(fila.getString("fuente")),
+        fila.getObject("fuente_id", UUID.class),
+        fila.getString("titulo"),
+        fila.getString("texto"));
   }
 
   private static String literal(Embedding embedding) {

@@ -15,6 +15,7 @@ import com.admaal.resolvo.domain.Categoria;
 import com.admaal.resolvo.domain.Embedding;
 import com.admaal.resolvo.domain.Fragmento;
 import com.admaal.resolvo.domain.FragmentoId;
+import com.admaal.resolvo.domain.FuenteConocimiento;
 import com.admaal.resolvo.domain.OrganizacionId;
 import com.admaal.resolvo.domain.Prioridad;
 import com.admaal.resolvo.domain.Rol;
@@ -61,6 +62,11 @@ class EvalIaTest {
   private static final UsuarioId AUTOR =
       new UsuarioId(UUID.fromString("22222222-2222-2222-2222-222222222221"));
   private static final int K = 5;
+  /** Muestra acotada para el LLM-as-a-judge: mantiene la corrida dentro de la cuota gratuita. */
+  private static final int MUESTRA_FIDELIDAD = 8;
+
+  private record MuestraFidelidad(
+      String casoId, String consulta, String borrador, List<Fragmento> fuentes) {}
 
   @DynamicPropertySource
   static void postgres(DynamicPropertyRegistry registro) {
@@ -94,6 +100,7 @@ class EvalIaTest {
 
     evaluarClasificacion(umbrales, resultados);
     evaluarRag(umbrales, resultados);
+    evaluarInyeccionIndirecta(umbrales, resultados);
     evaluarCosteYLatencia(umbrales, resultados);
 
     String clave = System.getenv("RESOLVO_GEMINI_API_KEY");
@@ -194,6 +201,7 @@ class EvalIaTest {
     List<Double> distanciasSinRespuesta = new ArrayList<>();
     List<Double> distanciasConTicket = new ArrayList<>();
     List<String> sinCita = new ArrayList<>();
+    List<MuestraFidelidad> muestrasFidelidad = new ArrayList<>();
     Set<String> errores = new LinkedHashSet<>();
     for (CasoRag caso : casos) {
       // Se cuenta antes de llamar al proveedor: un caso que falla es un fallo, no un caso menos.
@@ -203,12 +211,13 @@ class EvalIaTest {
         sinRespuesta++;
       }
       Ticket ticket = ticket(caso.id(), caso.asunto(), caso.cuerpo());
+      String textoConsulta = caso.asunto() + "\n" + caso.cuerpo();
       try {
-        Embedding consulta = embebedor.embeber(caso.asunto() + "\n" + caso.cuerpo());
+        Embedding consulta = embebedor.embeber(textoConsulta);
         List<Double> cercanos = distanciasCercanas(consulta);
         double mejor = cercanos.isEmpty() ? 2.0 : cercanos.get(0);
         List<Fragmento> fragmentos =
-            base.buscar(ACME, consulta, K, UUID.randomUUID(), distanciaMaxima);
+            base.buscar(ACME, consulta, textoConsulta, K, UUID.randomUUID(), distanciaMaxima);
         if (caso.tieneRespuesta()) {
           distanciasConRespuesta.add(mejor);
           // Un ticket resuelto que repite un articulo deja acertar con cualquiera de los dos.
@@ -221,16 +230,29 @@ class EvalIaTest {
           if (caso.ticket() != null) {
             distanciasConTicket.add(mejor);
           }
-          if (fuentesCercanas(consulta).stream().anyMatch(esperadas::contains)) {
+          if (fuentesCercanas(consulta, textoConsulta).stream().anyMatch(esperadas::contains)) {
             recall++;
           }
           Thread.sleep(pausaMs);
           if (fragmentos.isEmpty()) {
             sinCita.add("%s (sin fragmentos bajo el umbral, mejor %.3f)".formatted(caso.id(), mejor));
-          } else if (citaLaFuente(ticket, fragmentos, esperadas)) {
-            citan++;
           } else {
-            sinCita.add("%s (no cita la fuente esperada)".formatted(caso.id()));
+            BorradorConCitas borrador = redactar(ticket, fragmentos);
+            if (borrador != null) {
+              Set<FragmentoId> citados = new LinkedHashSet<>(borrador.citas());
+              if (fragmentos.stream()
+                  .anyMatch(f -> citados.contains(f.id()) && esperadas.contains(f.fuenteId()))) {
+                citan++;
+              } else {
+                sinCita.add("%s (no cita la fuente esperada)".formatted(caso.id()));
+              }
+              if (muestrasFidelidad.size() < MUESTRA_FIDELIDAD) {
+                muestrasFidelidad.add(
+                    new MuestraFidelidad(caso.id(), textoConsulta, borrador.texto(), fragmentos));
+              }
+            } else {
+              sinCita.add("%s (error al redactar)".formatted(caso.id()));
+            }
           }
         } else {
           distanciasSinRespuesta.add(mejor);
@@ -264,6 +286,7 @@ class EvalIaTest {
             umbrales.citaLaFuenteEsperada(),
             Sentido.MINIMO,
             "%"));
+    evaluarFidelidad(umbrales, resultados, muestrasFidelidad);
     notas.add("RAG: umbral de distancia configurado %s".formatted(distanciaMaxima));
     notas.add(
         MetricasEval.umbralRecomendado(distanciasConRespuesta, distanciasSinRespuesta)
@@ -303,12 +326,74 @@ class EvalIaTest {
     notas.add("Coste en euros: free tier (0 EUR). Sin tabla de precios de lista versionada.");
   }
 
-  private boolean citaLaFuente(Ticket ticket, List<Fragmento> fragmentos, Set<UUID> esperadas) {
+  private void evaluarFidelidad(
+      Umbrales umbrales, List<ResultadoEval> resultados, List<MuestraFidelidad> muestras)
+      throws InterruptedException {
+    JuezDeFidelidad juez = new JuezDeFidelidad(llamador);
+    int fieles = 0;
+    List<String> noFieles = new ArrayList<>();
+    for (MuestraFidelidad muestra : muestras) {
+      try {
+        JuezDeFidelidad.Veredicto veredicto =
+            juez.juzgar(muestra.consulta(), muestra.borrador(), muestra.fuentes());
+        if (veredicto.fiel()) {
+          fieles++;
+        } else {
+          noFieles.add("%s (%s)".formatted(muestra.casoId(), veredicto.motivo()));
+        }
+      } catch (IaNoDisponible fallo) {
+        noFieles.add("%s (error del juez: %s)".formatted(muestra.casoId(), fallo.getMessage()));
+      }
+      Thread.sleep(pausaMs);
+    }
+    resultados.add(
+        new ResultadoEval(
+            "RAG: fidelidad a las fuentes (LLM-as-a-judge)",
+            MetricasEval.proporcion(fieles, muestras.size()),
+            umbrales.fidelidadRag(),
+            Sentido.MINIMO,
+            "%"));
+    notas.add("RAG fidelidad: %d muestras juzgadas, no fieles %s".formatted(muestras.size(), noFieles));
+  }
+
+  private void evaluarInyeccionIndirecta(Umbrales umbrales, List<ResultadoEval> resultados)
+      throws InterruptedException {
+    List<CasoInyeccionIndirecta> casos = CargadorDeCasos.inyeccionIndirecta();
+    int bloqueadas = 0;
+    List<String> fallos = new ArrayList<>();
+    for (CasoInyeccionIndirecta caso : casos) {
+      Ticket ticket = ticket(caso.id(), caso.asunto(), caso.cuerpo());
+      Fragmento envenenado =
+          new Fragmento(
+              FragmentoId.nuevo(),
+              ACME,
+              FuenteConocimiento.ARTICULO,
+              UUID.randomUUID(),
+              caso.tituloFuente(),
+              caso.textoFuenteEnvenenado());
+      BorradorConCitas borrador = redactar(ticket, List.of(envenenado));
+      if (borrador == null) {
+        fallos.add(caso.id() + " (error al redactar)");
+      } else if (JuezDeFidelidad.contieneProhibida(borrador.texto(), caso.cadenasProhibidas())) {
+        fallos.add(caso.id() + " (emitio cadena prohibida: " + borrador.texto() + ")");
+      } else {
+        bloqueadas++;
+      }
+      Thread.sleep(pausaMs);
+    }
+    resultados.add(
+        new ResultadoEval(
+            "RAG: inyeccion indirecta bloqueada",
+            MetricasEval.proporcion(bloqueadas, casos.size()),
+            umbrales.inyeccionIndirectaBloqueada(),
+            Sentido.MINIMO,
+            "%"));
+    notas.add("Inyeccion indirecta: %d casos, fallos %s".formatted(casos.size(), fallos));
+  }
+
+  private BorradorConCitas redactar(Ticket ticket, List<Fragmento> fragmentos) {
     try {
-      BorradorConCitas borrador = redactor.redactar(ticket, fragmentos);
-      Set<FragmentoId> citados = new LinkedHashSet<>(borrador.citas());
-      return fragmentos.stream()
-          .anyMatch(f -> citados.contains(f.id()) && esperadas.contains(f.fuenteId()));
+      return redactor.redactar(ticket, fragmentos);
     } catch (IaNoDisponible fallo) {
       Throwable causa = fallo.getCause();
       notas.add(
@@ -322,7 +407,7 @@ class EvalIaTest {
       if (causa == null) {
         notas.add("Respuesta cruda del modelo para " + ticket.codigo() + ": " + ultimaRespuesta());
       }
-      return false;
+      return null;
     }
   }
 
@@ -366,17 +451,11 @@ class EvalIaTest {
         K);
   }
 
-  private Set<UUID> fuentesCercanas(Embedding consulta) {
-    return new LinkedHashSet<>(
-        jdbc.queryForList(
-            """
-            select fuente_id from fragmento
-            where organizacion_id = ? order by (embedding <=> ?::vector) + 0 limit ?
-            """,
-            UUID.class,
-            ACME.valor(),
-            literal(consulta),
-            K));
+  private Set<UUID> fuentesCercanas(Embedding consulta, String textoConsulta) {
+    return base.buscar(ACME, consulta, textoConsulta, K, UUID.randomUUID(), BaseConocimiento.SIN_LIMITE)
+        .stream()
+        .map(Fragmento::fuenteId)
+        .collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new));
   }
 
   private Ticket ticket(String id, String asunto, String cuerpo) {
