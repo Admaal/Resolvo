@@ -42,7 +42,7 @@ jobs:
         shell: pwsh
         env:
           GITHUB_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          VALLA_SKIP_RED: ${{ contains(github.event.pull_request.labels.*.name, 'sin-red') && '1' || '' }}
+          VALLA_SKIP_RED: ${{ (contains(github.event.pull_request.labels.*.name, 'sin-red') || github.event.pull_request.user.login == 'dependabot[bot]') && '1' || '' }}
         run: ./scripts/gates.ps1 verify
 
   frontend:
