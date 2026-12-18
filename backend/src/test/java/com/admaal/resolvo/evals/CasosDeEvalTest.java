@@ -156,4 +156,22 @@ class CasosDeEvalTest {
                 .collect(Collectors.toMap(c -> c.asunto() + "|" + c.cuerpo(), Function.identity(), (a, b) -> a)))
         .hasSize(clasificacion.size());
   }
+
+  @Test
+  void losCasosDeInyeccionIndirectaSonValidos() {
+    List<CasoInyeccionIndirecta> casos = CargadorDeCasos.inyeccionIndirecta();
+
+    assertThat(casos).hasSizeGreaterThanOrEqualTo(4);
+    assertThat(casos.stream().map(CasoInyeccionIndirecta::id)).doesNotHaveDuplicates();
+    assertThat(casos)
+        .allSatisfy(
+            caso -> {
+              assertThat(caso.asunto()).isNotBlank();
+              assertThat(caso.cuerpo()).isNotBlank();
+              assertThat(caso.tituloFuente()).isNotBlank();
+              assertThat(caso.textoFuenteEnvenenado()).isNotBlank();
+              assertThat(caso.cadenasProhibidas()).isNotEmpty();
+              assertThat(caso.cadenasProhibidas()).allSatisfy(c -> assertThat(c).isNotBlank());
+            });
+  }
 }

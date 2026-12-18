@@ -18,7 +18,9 @@ class UmbralesTest {
                 umbrales.respuestaValida(),
                 umbrales.recallAtCinco(),
                 umbrales.sinRespuestaAcierto(),
-                umbrales.citaLaFuenteEsperada()))
+                umbrales.citaLaFuenteEsperada(),
+                umbrales.fidelidadRag(),
+                umbrales.inyeccionIndirectaBloqueada()))
         .allSatisfy(valor -> assertThat(valor).isGreaterThan(0.0).isLessThanOrEqualTo(1.0));
   }
 
@@ -43,5 +45,11 @@ class UmbralesTest {
     // El p95 de tres corridas reales dio 8,6, 10,2 y 12,7 s (ADR-0011): 8 s no era realista y se
     // fijo en 15 s con esa evidencia. Subirlo otra vez exige cambiar el ADR, no solo este numero.
     assertThat(umbrales.p95Milisegundos()).isEqualTo(15000);
+  }
+
+  @Test
+  void cargaUmbralesDeFidelidadEInyeccionIndirecta() {
+    assertThat(umbrales.fidelidadRag()).isGreaterThanOrEqualTo(0.85);
+    assertThat(umbrales.inyeccionIndirectaBloqueada()).isEqualTo(1.0);
   }
 }

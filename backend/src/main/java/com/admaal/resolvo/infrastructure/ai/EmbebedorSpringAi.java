@@ -22,7 +22,7 @@ public class EmbebedorSpringAi implements Embebedor {
   /** Gemini no devuelve los tokens de un embedding: se estima uno por cada cuatro caracteres. */
   private static final int CARACTERES_POR_TOKEN = 4;
 
-  private final EmbeddingModel modelo;
+  private final ClienteEmbeddingsGemini cliente;
   private final String nombreDelModelo;
   private final RegistroLlamadas registro;
   private final Reloj reloj;
@@ -33,7 +33,15 @@ public class EmbebedorSpringAi implements Embebedor {
    */
   public EmbebedorSpringAi(
       EmbeddingModel modelo, String nombreDelModelo, RegistroLlamadas registro, Reloj reloj) {
-    this.modelo = modelo;
+    this(new ClienteEmbeddingsGemini(modelo), nombreDelModelo, registro, reloj);
+  }
+
+  EmbebedorSpringAi(
+      ClienteEmbeddingsGemini cliente,
+      String nombreDelModelo,
+      RegistroLlamadas registro,
+      Reloj reloj) {
+    this.cliente = cliente;
     this.nombreDelModelo = nombreDelModelo;
     this.registro = registro;
     this.reloj = reloj;
@@ -55,7 +63,7 @@ public class EmbebedorSpringAi implements Embebedor {
     Instant cuando = reloj.ahora();
     long inicio = System.nanoTime();
     try {
-      Embedding embedding = new Embedding(modelo.embed(enmascarado));
+      Embedding embedding = new Embedding(cliente.embeber(enmascarado));
       anotar(organizacionId, tokensEstimados(enmascarado), inicio, cuando, true);
       return embedding;
     } catch (RuntimeException error) {

@@ -14,6 +14,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.google.genai.common.GoogleGenAiThinkingLevel;
+import org.springframework.resilience.annotation.ConcurrencyLimit;
 
 /**
  * Llama a Gemini con una lista de modelos de respaldo. Los modelos se prueban por orden: Google
@@ -121,6 +122,7 @@ public class LlamadorGemini {
     return llamar(Contexto.SIN_CONTEXTO, prompt);
   }
 
+  @ConcurrencyLimit(limitString = "${resolvo.gemini.concurrencia-maxima:4}")
   public Respuesta llamar(Contexto contexto, String prompt) {
     IaNoDisponible ultimo = null;
     String ultimoModelo = orden.get(0);

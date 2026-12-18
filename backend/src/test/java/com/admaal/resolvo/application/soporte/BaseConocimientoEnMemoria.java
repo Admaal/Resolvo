@@ -18,6 +18,7 @@ public final class BaseConocimientoEnMemoria implements BaseConocimiento {
 
   private final List<Entrada> entradas = new ArrayList<>();
   private double ultimaDistanciaMaxima = -1;
+  private String ultimoTextoConsulta;
 
   @Override
   public boolean estaIndexada(
@@ -75,9 +76,11 @@ public final class BaseConocimientoEnMemoria implements BaseConocimiento {
   public List<Fragmento> buscar(
       OrganizacionId organizacionId,
       Embedding consulta,
+      String textoConsulta,
       int k,
       UUID excluirFuenteId,
       double distanciaMaxima) {
+    ultimoTextoConsulta = textoConsulta;
     ultimaDistanciaMaxima = distanciaMaxima;
     return entradas.stream()
         .filter(e -> e.fragmento().organizacionId().equals(organizacionId))
@@ -90,6 +93,10 @@ public final class BaseConocimientoEnMemoria implements BaseConocimiento {
 
   public double ultimaDistanciaMaxima() {
     return ultimaDistanciaMaxima;
+  }
+
+  public String ultimoTextoConsulta() {
+    return ultimoTextoConsulta;
   }
 
   public Fragmento sembrar(OrganizacionId organizacion, UUID fuenteId, String titulo, String texto) {

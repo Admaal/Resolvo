@@ -17,10 +17,12 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
 import org.springframework.core.env.Environment;
+import org.springframework.resilience.annotation.EnableResilientMethods;
 import tools.jackson.databind.ObjectMapper;
 
 @Configuration
 @Profile("gemini")
+@EnableResilientMethods
 public class ConfiguracionGemini {
 
   /**
@@ -40,12 +42,17 @@ public class ConfiguracionGemini {
   }
 
   @Bean
+  ClienteEmbeddingsGemini clienteEmbeddingsGemini(EmbeddingModel modelo) {
+    return new ClienteEmbeddingsGemini(modelo);
+  }
+
+  @Bean
   Embebedor embebedor(
-      EmbeddingModel modelo,
+      ClienteEmbeddingsGemini cliente,
       @Value("${spring.ai.google.genai.embedding.text.model}") String nombre,
       RegistroLlamadas registro,
       Reloj reloj) {
-    return new EmbebedorSpringAi(modelo, nombre, registro, reloj);
+    return new EmbebedorSpringAi(cliente, nombre, registro, reloj);
   }
 
   /** Un solo llamador: el sondeo de modelos al arrancar sirve al redactor y al clasificador. */

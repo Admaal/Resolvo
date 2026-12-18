@@ -83,10 +83,12 @@ public final class SugerirRespuesta {
       return existente.get();
     }
     try (Presupuesto.Reserva reserva = presupuesto.reservar(organizacionId)) {
+      String consulta = ticket.asunto() + "\n" + ticket.cuerpo();
       List<Fragmento> fragmentos =
           base.buscar(
               organizacionId,
-              embebedor.embeber(organizacionId, ticket.asunto() + "\n" + ticket.cuerpo()),
+              embebedor.embeber(organizacionId, consulta),
+              consulta,
               FRAGMENTOS,
               ticket.id().valor(),
               distanciaMaxima);

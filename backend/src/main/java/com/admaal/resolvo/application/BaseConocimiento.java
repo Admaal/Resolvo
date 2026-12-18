@@ -32,13 +32,27 @@ public interface BaseConocimiento {
 
   default List<Fragmento> buscar(
       OrganizacionId organizacionId, Embedding consulta, int k, UUID excluirFuenteId) {
-    return buscar(organizacionId, consulta, k, excluirFuenteId, SIN_LIMITE);
+    return buscar(organizacionId, consulta, "", k, excluirFuenteId, SIN_LIMITE);
   }
 
   /** Los {@code k} fragmentos mas cercanos cuya distancia coseno no supera {@code distanciaMaxima}. */
+  default List<Fragmento> buscar(
+      OrganizacionId organizacionId,
+      Embedding consulta,
+      int k,
+      UUID excluirFuenteId,
+      double distanciaMaxima) {
+    return buscar(organizacionId, consulta, "", k, excluirFuenteId, distanciaMaxima);
+  }
+
+  /**
+   * Busqueda hibrida: combina similitud vectorial (acotada por {@code distanciaMaxima}) y busqueda
+   * lexica en espanol sobre {@code textoConsulta} mediante RRF.
+   */
   List<Fragmento> buscar(
       OrganizacionId organizacionId,
       Embedding consulta,
+      String textoConsulta,
       int k,
       UUID excluirFuenteId,
       double distanciaMaxima);

@@ -91,6 +91,15 @@ class SugerirRespuestaTest {
   }
 
   @Test
+  void pasaElTextoDeLaConsultaALaBusquedaHibrida() {
+    base.sembrar(acme, UUID.randomUUID(), "A", "texto");
+
+    sugerir();
+
+    assertThat(base.ultimoTextoConsulta()).isEqualTo(ticket.asunto() + "\n" + ticket.cuerpo());
+  }
+
+  @Test
   void dobleClicNoDuplicaNiLlamaDosVeces() {
     base.sembrar(acme, UUID.randomUUID(), "A", "texto");
 

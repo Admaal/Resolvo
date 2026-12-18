@@ -75,6 +75,10 @@ class BaseConocimientoPgvectorTest {
   }
 
   private UUID guardar(OrganizacionId org, String titulo, Embedding embedding) {
+    return guardar(org, titulo, "texto " + titulo, embedding);
+  }
+
+  private UUID guardar(OrganizacionId org, String titulo, String texto, Embedding embedding) {
     UUID fuente = UUID.randomUUID();
     base.reemplazar(
         org,
@@ -82,7 +86,11 @@ class BaseConocimientoPgvectorTest {
         fuente,
         "hash-" + titulo,
         "m",
-        List.of(indexado(org, fuente, titulo, embedding)));
+        List.of(
+            new FragmentoIndexado(
+                new Fragmento(
+                    FragmentoId.nuevo(), org, FuenteConocimiento.ARTICULO, fuente, titulo, texto),
+                embedding)));
     return fuente;
   }
 
@@ -407,6 +415,90 @@ class BaseConocimientoPgvectorTest {
 
     assertThat(resultado).hasSize(5);
     assertThat(resultado).allSatisfy(f -> assertThat(f.organizacionId()).isEqualTo(ACME));
+  }
+
+  @Test
+  void busquedaHibridaPromueveCoincidenciaLexicaConRrf() {
+    guardar(ACME, "Guia general de facturas", "Informacion general del modulo contable.", eje(0, 5, 0.05f));
+    guardar(
+        ACME,
+        "Corregir NIF en factura",
+        "Para rectificar un NIF incorrecto abre la seccion de facturacion.",
+        eje(0, 5, 0.25f));
+
+    List<Fragmento> resultado =
+        base.buscar(
+            ACME,
+            eje(0, 5, 0f),
+            "Factura con NIF incorrecto en el borrador",
+            5,
+            UUID.randomUUID(),
+            0.5);
+
+    assertThat(resultado)
+        .extracting(Fragmento::titulo)
+        .containsExactly("Corregir NIF en factura", "Guia general de facturas");
+  }
+
+  @Test
+  void busquedaHibridaRescataCoincidenciaExactaSobreElUmbralVectorial() {
+    guardar(
+        ACME,
+        "Error ERR-4092 al exportar CSV",
+        "El codigo ERR-4092 aparece cuando el informe CSV supera el limite.",
+        eje(1, 5, 0f));
+
+    List<Fragmento> resultado =
+        base.buscar(ACME, eje(0, 5, 0f), "ERR-4092 CSV", 5, UUID.randomUUID(), 0.29);
+
+    assertThat(resultado)
+        .extracting(Fragmento::titulo)
+        .containsExactly("Error ERR-4092 al exportar CSV");
+  }
+
+  @Test
+  void busquedaHibridaSigueAbsteniendoseSinCoincidenciaSemanticaNiLexica() {
+    guardar(
+        ACME,
+        "Anadir usuarios a tu equipo",
+        "Un administrador puede invitar a nuevos agentes desde el panel.",
+        eje(1, 5, 0f));
+
+    List<Fragmento> resultado =
+        base.buscar(
+            ACME,
+            eje(0, 5, 0f),
+            "Cuanto cuesta el plan anual para 200 agentes",
+            5,
+            UUID.randomUUID(),
+            0.29);
+
+    assertThat(resultado).isEmpty();
+  }
+
+  @Test
+  void busquedaHibridaNoFiltraFragmentosDeOtraOrganizacion() {
+    OrganizacionId otra = otraOrganizacion();
+    guardar(
+        otra,
+        "Error ERR-4092 al exportar CSV",
+        "Secreto de otra organizacion con ERR-4092 y CSV.",
+        eje(0, 5, 0f));
+
+    List<Fragmento> resultado =
+        base.buscar(ACME, eje(0, 5, 0f), "ERR-4092 CSV", 5, UUID.randomUUID(), 2.0);
+
+    assertThat(resultado).isEmpty();
+  }
+
+  @Test
+  void busquedaHibridaToleraConsultasSoloConSignosOStopwords() {
+    guardar(ACME, "Restablecer contrasena", "Enlace de recuperacion.", eje(0, 5, 0.05f));
+
+    List<Fragmento> resultado =
+        base.buscar(ACME, eje(0, 5, 0f), "??? de la el y", 5, UUID.randomUUID(), 0.5);
+
+    assertThat(resultado).extracting(Fragmento::titulo).containsExactly("Restablecer contrasena");
   }
 
   /** 'A' puebla las dimensiones altas y 'B' las bajas: son casi ortogonales entre si. */
