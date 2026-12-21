@@ -1,6 +1,6 @@
 plugins {
     java
-    id("org.springframework.boot") version "4.2.0"
+    id("org.springframework.boot") version "4.2.1"
     id("info.solidsoft.pitest") version "1.19.0"
 }
 
@@ -18,8 +18,8 @@ repositories {
 }
 
 dependencies {
-    implementation(platform("org.springframework.boot:spring-boot-dependencies:4.2.0"))
-    implementation(platform("org.springframework.ai:spring-ai-bom:2.1.0"))
+    implementation(platform("org.springframework.boot:spring-boot-dependencies:4.2.1"))
+    implementation(platform("org.springframework.ai:spring-ai-bom:2.1.1"))
     implementation("org.springframework.ai:spring-ai-starter-model-google-genai")
     implementation("org.springframework.ai:spring-ai-starter-model-google-genai-embedding")
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
