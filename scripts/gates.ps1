@@ -76,7 +76,8 @@ function Invoke-Gate([string]$name, [string]$command, [switch]$Expected) {
   $utf8 = New-Object System.Text.UTF8Encoding $false
   if ($script:onWindows) {
     $cmdFile = [System.IO.Path]::ChangeExtension($outFile, ".cmd")
-    [System.IO.File]::WriteAllText($cmdFile, "@echo off`r`n$command`r`n", $utf8)
+    # La consola nueva abre con la pagina de codigos del sistema y el .cmd va en UTF-8.
+    [System.IO.File]::WriteAllText($cmdFile, "@echo off`r`nchcp 65001 >nul`r`n$command`r`n", $utf8)
     # ShellExecute no hereda la salida de este proceso. Con `& cmd`, un daemon que arranque el
     # comando (Gradle) se la queda abierta y el hook no termina hasta que el daemon muere.
     $psi = New-Object System.Diagnostics.ProcessStartInfo

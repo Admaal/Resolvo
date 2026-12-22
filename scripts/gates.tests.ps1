@@ -893,6 +893,18 @@ if ($onWindows) {
     if ($result.Code -ne 1 -or $result.Output -notmatch 'exit 3') { throw "no conserva el codigo del comando. Salida: $($result.Output)" }
     if ($result.Output -notmatch 'desde-el-gate') { throw "no conserva la salida del comando. Salida: $($result.Output)" }
   }
+
+  Invoke-Case "Test-GateRunsCommandWithNonAsciiPath" {
+    param($fxRef)
+    $fxRef.Value = New-Fixture "none" ""
+    $repo = $fxRef.Value.Repo
+    $dir = Join-Path $repo "a$([char]0xF1)o"
+    New-Item -ItemType Directory -Path $dir -Force | Out-Null
+    [System.IO.File]::WriteAllText((Join-Path $dir "f.txt"), "hola")
+    Set-CopiedCommand $repo ('$LintCommand = "' + $okCmd + '"') '$LintCommand = "type a$([char]0xF1)o\f.txt"'
+    $result = Run-Gates $fxRef.Value "fast"
+    if ($result.Code -ne 0) { throw "una ruta con tilde o enie llega rota al comando. Salida: $($result.Output)" }
+  }
 }
 
 if ($script:failed -gt 0) { exit 1 }
