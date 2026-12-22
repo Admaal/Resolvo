@@ -383,80 +383,16 @@ function Use-FailingTestCommands([string]$repo) {
   Set-CopiedCommand $repo ('$FastTestCommand = "' + $okCmd + '"') ('$FastTestCommand = "' + $fail + '"')
 }
 
-function Get-RedLines([string]$repo) {
-  $logPath = [System.IO.Path]::Combine($repo, ".valla", "red.log")
-  if (-not (Test-Path $logPath)) { return @() }
-  return @(Get-Content -Path $logPath | Where-Object { $_ -match '\bRED\b' })
-}
-
-function Get-RedRoutes([string[]]$lines) {
-  $routes = New-Object System.Collections.Generic.List[string]
-  foreach ($line in @($lines)) {
-    $match = [regex]::Match([string]$line, '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2} fast \S+ RED (\S+) exit=7$')
-    if (-not $match.Success) { throw "formato RED inesperado: $line" }
-    $routes.Add($match.Groups[1].Value)
-  }
-  return @($routes)
-}
-
-Invoke-Case "Test-FastLogsRedWhenTestFileFails" {
+# La evidencia del RED es la repeticion en CI: fast no lleva ningun registro aparte.
+Invoke-Case "Test-FastLeavesNoEvidenceFile" {
   param($fxRef)
   $fxRef.Value = New-Fixture "stryker" "src/domain/"
   $repo = $fxRef.Value.Repo
   Use-FailingTestCommands $repo
-  $testRoutes = @(
-    "src/domain/Foo.test.ts",
-    "src/domain/Foo.spec.ts",
-    "src/domain/foo_test.dart",
-    "src/domain/FooTest.kt",
-    "src/domain/FooTest.java",
-    "src/domain/__tests__/helper.ts",
-    "src/test/Foo.ts"
-  )
-  $run = Run-Gates $fxRef.Value "fast" ($testRoutes + @("src/domain/Foo.ts"))
-  if ($run.Code -eq 0) { throw "fast debio fallar. Salida: $($run.Output)" }
-  $got = @(Get-RedRoutes (Get-RedLines $repo))
-  foreach ($route in $testRoutes) {
-    if ($got -notcontains $route) { throw "falta RED de $route. Lineas: $($got -join ', ')" }
-  }
-  if ($got -contains "src/domain/Foo.ts") { throw "anoto RED de un fichero de produccion" }
-  if ($got.Count -ne $testRoutes.Count) { throw "lineas RED de mas: $($got -join ', ')" }
-}
-
-Invoke-Case "Test-FastDoesNotLogRedWhenTestPasses" {
-  param($fxRef)
-  $fxRef.Value = New-Fixture "stryker" "src/domain/"
-  $repo = $fxRef.Value.Repo
   $run = Run-Gates $fxRef.Value "fast" @("src/domain/Foo.test.ts")
-  if ($run.Code -ne 0) { throw "fast debio pasar. Salida: $($run.Output)" }
-  $reds = @(Get-RedLines $repo)
-  if ($reds.Count -ne 0) { throw "un test en verde dejo RED: $($reds -join ' | ')" }
-}
-
-Invoke-Case "Test-FastDoesNotLogRedForProductionFile" {
-  param($fxRef)
-  $fxRef.Value = New-Fixture "stryker" "src/domain/"
-  $repo = $fxRef.Value.Repo
-  Use-FailingTestCommands $repo
-  $run = Run-Gates $fxRef.Value "fast" @("src/domain/Foo.ts")
   if ($run.Code -eq 0) { throw "fast debio fallar. Salida: $($run.Output)" }
-  $reds = @(Get-RedLines $repo)
-  if ($reds.Count -ne 0) { throw "un fichero de produccion dejo RED: $($reds -join ' | ')" }
-}
-
-Invoke-Case "Test-FastLogsRedOutsideTimingLog" {
-  param($fxRef)
-  $fxRef.Value = New-Fixture "stryker" "src/domain/"
-  $repo = $fxRef.Value.Repo
-  Use-FailingTestCommands $repo
-  Run-Gates $fxRef.Value "fast" @("src/domain/Foo.test.ts") | Out-Null
-  $redLog = [System.IO.Path]::Combine($repo, ".valla", "red.log")
-  if (-not (Test-Path $redLog)) { throw "no escribio .valla/red.log" }
-  $timings = [System.IO.Path]::Combine($repo, ".valla", "hooks", "gate-timings.log")
-  if (Test-Path $timings) {
-    $reds = @(Get-Content -Path $timings | Where-Object { $_ -match '\bRED\b' })
-    if ($reds.Count -gt 0) { throw "el log ignorado lleva lineas RED: $($reds -join ' | ')" }
-  }
+  $extra = @(Get-ChildItem -LiteralPath (Join-Path $repo ".valla") -File -Force)
+  if ($extra.Count -gt 0) { throw "fast dejo $($extra.Name -join ', ') en .valla/" }
 }
 
 Invoke-Case "Test-GatesFailsWithoutConfig" {
@@ -470,13 +406,6 @@ Invoke-Case "Test-GatesFailsWithoutConfig" {
 }
 
 # --- verify: comprobaciones mecanicas que antes hacia el verificador ---------
-
-function Write-RedLog([string]$repo, [string[]]$routes) {
-  $dir = Join-Path $repo ".valla"
-  if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
-  $lines = @($routes | ForEach-Object { "2026-01-01T00:00:00 fast abc RED $_ exit=1" })
-  [System.IO.File]::WriteAllText((Join-Path $dir "red.log"), (($lines -join "`n") + "`n"))
-}
 
 # RESULT de full con exito para el HEAD actual, con fecha futura: ningun fichero es posterior.
 function Write-FreshResult([string]$repo) {
@@ -496,7 +425,7 @@ function Publish-Scaffold($fx) {
 
 function New-FeatureCommit($fx) {
   Add-File $fx.Repo "src/domain/Foo.ts" "export const n = 1`n"
-  Add-File $fx.Repo "src/domain/Foo.test.ts" "test`n"
+  Add-File $fx.Repo "src/domain/Foo.test.ts" "expect(n).toBe(1)`n"
   Commit-Msg $fx.Repo "feature"
 }
 
@@ -522,65 +451,60 @@ Invoke-Case "Test-VerifyFailsOnTodoConfig" {
   $repo = $fxRef.Value.Repo
   Set-CopiedCommand $repo ('$LintCommand = "' + $okCmd + '"') '$LintCommand = "TODO-LINT"'
   New-FeatureCommit $fxRef.Value
-  Write-RedLog $repo @("src/domain/Foo.test.ts")
   Write-FreshResult $repo
   $run = Run-Gates $fxRef.Value "verify"
   if ($run.Code -eq 0) { throw "verify salio 0 con un TODO. Salida: $($run.Output)" }
   if ($run.Output -notmatch 'TODO') { throw "no nombra el TODO: $($run.Output)" }
 }
 
-Invoke-Case "Test-VerifyFailsWithoutRedOfDiffTest" {
+# En local no se repite el RED, pero un cambio de codigo tiene que traer su test.
+Invoke-Case "Test-VerifyRequiresTestInDiff" {
   param($fxRef)
   $fxRef.Value = New-Fixture "stryker" "src/domain/"
   Publish-Scaffold $fxRef.Value
-  New-FeatureCommit $fxRef.Value
-  Write-FreshResult $fxRef.Value.Repo
+  $repo = $fxRef.Value.Repo
+  Add-File $repo "src/domain/Foo.ts" "export const n = 1`n"
+  Commit-Msg $repo "sin test"
+  Write-FreshResult $repo
   $run = Run-Gates $fxRef.Value "verify"
-  if ($run.Code -eq 0) { throw "verify salio 0 sin RED. Salida: $($run.Output)" }
-  if ($run.Output -notmatch 'FALLO.*RED') { throw "no explica que falta el RED: $($run.Output)" }
+  if ($run.Code -eq 0) { throw "verify salio 0 con codigo sin test. Salida: $($run.Output)" }
+  if ($run.Output -notmatch 'FALLO verify:.*ningun test' -or $run.Output -notmatch 'sin-red') { throw "no explica que falta el test ni como eximirlo: $($run.Output)" }
+  Add-File $repo "src/domain/Foo.test.ts" "expect(n).toBe(1)`n"
+  Commit-Msg $repo "con test"
+  Write-FreshResult $repo
+  $run = Run-Gates $fxRef.Value "verify"
+  if ($run.Code -ne 0) { throw "verify fallo con codigo y test. Salida: $($run.Output)" }
 }
 
-Invoke-Case "Test-VerifyPassesWithRedOfDiffTest" {
+# Un helper o un fixture dentro de test/ no comprueba nada por si solo.
+Invoke-Case "Test-VerifyHelperAloneIsNotATest" {
   param($fxRef)
   $fxRef.Value = New-Fixture "stryker" "src/domain/"
   Publish-Scaffold $fxRef.Value
-  New-FeatureCommit $fxRef.Value
-  Write-RedLog $fxRef.Value.Repo @("src/domain/Foo.test.ts")
-  Write-FreshResult $fxRef.Value.Repo
+  $repo = $fxRef.Value.Repo
+  Add-File $repo "src/domain/Foo.ts" "export const n = 1`n"
+  Add-File $repo "src/domain/test/fixtures/data.json" "{}`n"
+  Add-File $repo "src/domain/test/helper.ts" "// expect(n)`nexport const x = 1`n"
+  Commit-Msg $repo "codigo con un fixture"
+  Write-FreshResult $repo
   $run = Run-Gates $fxRef.Value "verify"
-  if ($run.Code -ne 0) { throw "verify fallo con RED. Salida: $($run.Output)" }
+  if ($run.Code -eq 0) { throw "un fixture conto como test. Salida: $($run.Output)" }
+  if ($run.Output -notmatch 'FALLO verify:.*ningun test') { throw "no explica que falta el test: $($run.Output)" }
 }
 
-# Un proyecto que migra de .cursor/ a .valla/: la red.log de la base sigue en la ruta
-# antigua y sus lineas no pueden contar como RED nuevos del diff.
-Invoke-Case "Test-VerifyFallsBackToLegacyBaseRedLog" {
+# Borrar un test no cuenta como traer uno.
+Invoke-Case "Test-VerifyDeletedTestIsNotATest" {
   param($fxRef)
   $fxRef.Value = New-Fixture "stryker" "src/domain/"
+  $repo = $fxRef.Value.Repo
+  Add-File $repo "src/domain/Foo.test.ts" "expect(n).toBe(1)`n"
   Publish-Scaffold $fxRef.Value
-  $legacy = Join-Path $fxRef.Value.Repo ".cursor"
-  New-Item -ItemType Directory -Path $legacy -Force | Out-Null
-  [System.IO.File]::WriteAllText((Join-Path $legacy "red.log"), "2026-01-01T00:00:00 fast abc RED src/domain/Foo.test.ts exit=1`n")
-  Git-Quiet $fxRef.Value.Repo @("add", "-f", "--", ".cursor/red.log")
-  Commit-Msg $fxRef.Value.Repo "red.log en la ruta antigua"
-  Git-Quiet $fxRef.Value.Repo @("push", "origin", "main")
-  New-FeatureCommit $fxRef.Value
-  Write-RedLog $fxRef.Value.Repo @("src/domain/Foo.test.ts")
-  Write-FreshResult $fxRef.Value.Repo
+  Git-Quiet $repo @("rm", "-q", "--", "src/domain/Foo.test.ts")
+  Add-File $repo "src/domain/Foo.ts" "export const n = 2`n"
+  Commit-Msg $repo "cambia codigo y borra su test"
+  Write-FreshResult $repo
   $run = Run-Gates $fxRef.Value "verify"
-  if ($run.Code -eq 0) { throw "una linea RED que ya estaba en la base (.cursor/red.log) conto como nueva. Salida: $($run.Output)" }
-  if ($run.Output -notmatch 'FALLO.*RED') { throw "fallo por otro motivo: $($run.Output)" }
-}
-
-Invoke-Case "Test-VerifyIgnoresRedOfOtherTest" {
-  param($fxRef)
-  $fxRef.Value = New-Fixture "stryker" "src/domain/"
-  Publish-Scaffold $fxRef.Value
-  New-FeatureCommit $fxRef.Value
-  Write-RedLog $fxRef.Value.Repo @("src/domain/Otro.test.ts")
-  Write-FreshResult $fxRef.Value.Repo
-  $run = Run-Gates $fxRef.Value "verify"
-  if ($run.Code -eq 0) { throw "un RED de un test fuera del diff conto. Salida: $($run.Output)" }
-  if ($run.Output -notmatch 'FALLO.*RED') { throw "fallo por otro motivo: $($run.Output)" }
+  if ($run.Code -eq 0) { throw "verify acepto codigo que borra su test. Salida: $($run.Output)" }
 }
 
 Invoke-Case "Test-VerifySkipsRedForDocsOnlyDiff" {
@@ -635,7 +559,6 @@ Invoke-Case "Test-VerifyFailsWithoutBase" {
   Publish-Scaffold $fxRef.Value
   Git-Quiet $fxRef.Value.Repo @("remote", "remove", "origin")
   New-FeatureCommit $fxRef.Value
-  Write-RedLog $fxRef.Value.Repo @("src/domain/Foo.test.ts")
   Write-FreshResult $fxRef.Value.Repo
   $run = Run-Gates $fxRef.Value "verify"
   if ($run.Code -eq 0) { throw "verify salio 0 sin rama base. Salida: $($run.Output)" }
@@ -647,7 +570,6 @@ Invoke-Case "Test-VerifyRunsFastOnceWhenFullIsStale" {
   $fxRef.Value = New-Fixture "stryker" "src/domain/"
   Publish-Scaffold $fxRef.Value
   New-FeatureCommit $fxRef.Value
-  Write-RedLog $fxRef.Value.Repo @("src/domain/Foo.test.ts")
   $run = Run-Gates $fxRef.Value "verify"
   $gates = Get-TestGates $run.Output
   if (($gates -join ",") -ne "test[src/domain/]") { throw "esperaba una sola pasada de fast con todas las rutas: $($gates -join ','). Salida: $($run.Output)" }
@@ -659,7 +581,6 @@ Invoke-Case "Test-VerifySkipsFastWhenFullIsFresh" {
   $fxRef.Value = New-Fixture "stryker" "src/domain/"
   Publish-Scaffold $fxRef.Value
   New-FeatureCommit $fxRef.Value
-  Write-RedLog $fxRef.Value.Repo @("src/domain/Foo.test.ts")
   Write-FreshResult $fxRef.Value.Repo
   $run = Run-Gates $fxRef.Value "verify"
   if ($run.Output -match '(?m)^<< (lint|test)') { throw "relanzo fast con full al dia. Salida: $($run.Output)" }
@@ -672,7 +593,6 @@ Invoke-Case "Test-VerifySkipsFastInCi" {
   Use-FooDependentDomainCommand $fxRef.Value.Repo
   Publish-Scaffold $fxRef.Value
   New-FeatureCommit $fxRef.Value
-  Write-RedLog $fxRef.Value.Repo @("src/domain/Foo.test.ts")
   $env:GITHUB_ACTIONS = "true"
   try {
     $run = Run-Gates $fxRef.Value "verify"
@@ -691,7 +611,6 @@ Invoke-Case "Test-VerifyCiReplaysRed" {
   Use-FooDependentDomainCommand $fxRef.Value.Repo
   Publish-Scaffold $fxRef.Value
   New-FeatureCommit $fxRef.Value
-  Write-RedLog $fxRef.Value.Repo @("src/domain/Foo.test.ts")
   $run = Run-GatesCi $fxRef.Value
   if ($run.Code -ne 0) { throw "verify fallo con un RED que se reproduce. Salida: $($run.Output)" }
   if ($run.Output -notmatch 'RED reproducido en CI') { throw "no repitio el RED. Salida: $($run.Output)" }
@@ -702,7 +621,6 @@ Invoke-Case "Test-VerifyCiRejectsRedThatDoesNotReplay" {
   $fxRef.Value = New-Fixture "stryker" "src/domain/"
   Publish-Scaffold $fxRef.Value
   New-FeatureCommit $fxRef.Value
-  Write-RedLog $fxRef.Value.Repo @("src/domain/Foo.test.ts")
   $run = Run-GatesCi $fxRef.Value
   if ($run.Code -eq 0) { throw "verify acepto un RED que no se reproduce. Salida: $($run.Output)" }
   if ($run.Output -notmatch 'el RED no se reproduce') { throw "no explica el motivo. Salida: $($run.Output)" }
@@ -719,7 +637,6 @@ Invoke-Case "Test-VerifyCiReplayRestoresTree" {
   Add-File $repo "src/domain/Bar.ts" "export const b = 2`n"
   Git-Quiet $repo @("rm", "-q", "--", "src/domain/Old.ts")
   New-FeatureCommit $fxRef.Value
-  Write-RedLog $repo @("src/domain/Foo.test.ts")
   $before = Get-TreeState $repo
   $run = Run-GatesCi $fxRef.Value
   $after = Get-TreeState $repo
@@ -731,27 +648,12 @@ Invoke-Case "Test-VerifyCiReplayRestoresTree" {
   if ($before -ne $after) { throw "git status cambio.`nAntes:`n$before`nDespues:`n$after" }
 }
 
-Invoke-Case "Test-VerifyCiReplayDoesNotWriteRed" {
-  param($fxRef)
-  $fxRef.Value = New-Fixture "stryker" "src/domain/"
-  Use-FooDependentDomainCommand $fxRef.Value.Repo
-  Publish-Scaffold $fxRef.Value
-  New-FeatureCommit $fxRef.Value
-  Write-RedLog $fxRef.Value.Repo @("src/domain/Foo.test.ts")
-  $before = @(Get-RedLines $fxRef.Value.Repo)
-  $run = Run-GatesCi $fxRef.Value
-  $after = @(Get-RedLines $fxRef.Value.Repo)
-  if ($run.Output -notmatch 'RED reproducido en CI') { throw "no repitio el RED. Salida: $($run.Output)" }
-  if (($before -join "`n") -ne ($after -join "`n")) { throw "la repeticion escribio en red.log: $($after -join ' | ')" }
-}
-
 Invoke-Case "Test-VerifyCiSkipsReplayWithoutProduction" {
   param($fxRef)
   $fxRef.Value = New-Fixture "stryker" "src/domain/"
   Publish-Scaffold $fxRef.Value
-  Add-File $fxRef.Value.Repo "src/domain/Foo.test.ts" "test`n"
+  Add-File $fxRef.Value.Repo "src/domain/Foo.test.ts" "expect(1).toBe(1)`n"
   Commit-Msg $fxRef.Value.Repo "solo test"
-  Write-RedLog $fxRef.Value.Repo @("src/domain/Foo.test.ts")
   $run = Run-GatesCi $fxRef.Value
   if ($run.Output -match '(?m)^<< replay') { throw "repitio sin produccion en el diff. Salida: $($run.Output)" }
   if ($run.Code -ne 0) { throw "verify fallo. Salida: $($run.Output)" }
@@ -762,7 +664,6 @@ Invoke-Case "Test-VerifyLocalDoesNotReplay" {
   $fxRef.Value = New-Fixture "stryker" "src/domain/"
   Publish-Scaffold $fxRef.Value
   New-FeatureCommit $fxRef.Value
-  Write-RedLog $fxRef.Value.Repo @("src/domain/Foo.test.ts")
   Write-FreshResult $fxRef.Value.Repo
   $before = Get-TreeState $fxRef.Value.Repo
   $run = Run-Gates $fxRef.Value "verify"
@@ -804,12 +705,11 @@ Invoke-Case "Test-VerifyStillChecksRedWhenExemptDiffIncludesTest" {
   $fxRef.Value = New-Fixture "stryker" "src/domain/"
   Publish-Scaffold $fxRef.Value
   Add-File $fxRef.Value.Repo "src/styles/app.css" "body { color: red; }`n"
-  Add-File $fxRef.Value.Repo "src/styles/app.test.ts" "test`n"
+  Add-File $fxRef.Value.Repo "src/styles/app.test.ts" "expect(1).toBe(1)`n"
   Commit-Msg $fxRef.Value.Repo "estilo con test"
-  Write-FreshResult $fxRef.Value.Repo
-  $run = Run-Gates $fxRef.Value "verify"
+  $run = Run-GatesCi $fxRef.Value
   if ($run.Code -eq 0) { throw "verify salio 0 sin RED pese a incluir un test en el diff. Salida: $($run.Output)" }
-  if ($run.Output -notmatch 'FALLO.*RED') { throw "no explica que falta el RED: $($run.Output)" }
+  if ($run.Output -notmatch 'el RED no se reproduce') { throw "no explica que el RED no se reproduce: $($run.Output)" }
 }
 
 Invoke-Case "Test-VerifySkipsRedWhenEnvFlagSetForPrLabel" {
@@ -829,6 +729,99 @@ Invoke-Case "Test-VerifySkipsRedWhenEnvFlagSetForPrLabel" {
   if ($run.Output -notmatch 'RED omitido') { throw "no registra que el RED fue omitido. Salida: $($run.Output)" }
 }
 
+function New-CommitWithTest($fx, [string]$test) {
+  Add-File $fx.Repo "src/domain/Foo.ts" "export const n = 1`n"
+  Add-File $fx.Repo "src/domain/Foo.test.ts" $test
+  Commit-Msg $fx.Repo "feature"
+}
+
+# Un test sin comprobaciones se pone en rojo solo porque falta el modulo que importa.
+Invoke-Case "Test-VerifyRejectsRedTestWithoutAssertions" {
+  param($fxRef)
+  $fxRef.Value = New-Fixture "stryker" "src/domain/"
+  Use-FooDependentDomainCommand $fxRef.Value.Repo
+  Publish-Scaffold $fxRef.Value
+  New-CommitWithTest $fxRef.Value "import { expect, test } from 'vitest'`nimport { n } from './Foo'`n// expect(n).toBe(1)`ntest('should assert that n works', () => { n })`n"
+  $run = Run-GatesCi $fxRef.Value
+  if ($run.Code -eq 0) { throw "verify acepto un test sin comprobaciones. Salida: $($run.Output)" }
+  if ($run.Output -notmatch 'FALLO verify:.*sin comprobaciones.*src/domain/Foo\.test\.ts') { throw "no nombra el test vacio. Salida: $($run.Output)" }
+}
+
+Invoke-Case "Test-VerifyAcceptsAssertionsOfOtherStacks" {
+  param($fxRef)
+  $fxRef.Value = New-Fixture "stryker" "src/domain/"
+  Publish-Scaffold $fxRef.Value
+  $samples = @("assert.equal(n, 1)", "assertThat(n).isEqualTo(1);", "n shouldBe 1", "verify(repo).save(n);", "assert n == 1", "mvc.perform(x).andExpect(ok());", "t.Fatal(n)", "XCTAssertEqual(n, 1)", "assert_equal 1, n", "n.Should().Be(1);", "n | Should -Be 1", "require.NoError(t, err)")
+  foreach ($sample in $samples) {
+    New-CommitWithTest $fxRef.Value "$sample`n"
+    Write-FreshResult $fxRef.Value.Repo
+    $run = Run-Gates $fxRef.Value "verify"
+    if ($run.Code -ne 0) { throw "rechazo '$sample'. Salida: $($run.Output)" }
+  }
+}
+
+Invoke-Case "Test-VerifyUsesProjectAssertPattern" {
+  param($fxRef)
+  $fxRef.Value = New-Fixture "stryker" "src/domain/"
+  $cfg = Join-Path (Join-Path $fxRef.Value.Repo "scripts") "gates.config.ps1"
+  [System.IO.File]::AppendAllText($cfg, "`n`$AssertPattern = 'comprueba\('`n")
+  Publish-Scaffold $fxRef.Value
+  New-CommitWithTest $fxRef.Value "comprueba(n)`n"
+  Write-FreshResult $fxRef.Value.Repo
+  $run = Run-Gates $fxRef.Value "verify"
+  if ($run.Code -ne 0) { throw "no uso AssertPattern de la config. Salida: $($run.Output)" }
+}
+
+# Un helper dentro de test/ no lleva asserts y no es un test vacio.
+Invoke-Case "Test-VerifyIgnoresTestHelpersWithoutAssertions" {
+  param($fxRef)
+  $fxRef.Value = New-Fixture "stryker" "src/domain/"
+  Publish-Scaffold $fxRef.Value
+  Add-File $fxRef.Value.Repo "src/domain/test/helper.ts" "export const x = 1`n"
+  New-FeatureCommit $fxRef.Value
+  Write-FreshResult $fxRef.Value.Repo
+  $run = Run-Gates $fxRef.Value "verify"
+  if ($run.Code -ne 0) { throw "trato un helper como test vacio. Salida: $($run.Output)" }
+}
+
+# Cubrir comportamiento que ya existe nunca da rojo: no hay produccion que demostrar.
+Invoke-Case "Test-VerifyAllowsTestOnlyDiffWithoutRed" {
+  param($fxRef)
+  $fxRef.Value = New-Fixture "stryker" "src/domain/"
+  Publish-Scaffold $fxRef.Value
+  Add-File $fxRef.Value.Repo "src/domain/Foo.test.ts" "expect(1).toBe(1)`n"
+  Commit-Msg $fxRef.Value.Repo "solo test"
+  Write-FreshResult $fxRef.Value.Repo
+  $run = Run-Gates $fxRef.Value "verify"
+  if ($run.Code -ne 0) { throw "exigio RED a un diff que solo anade tests. Salida: $($run.Output)" }
+}
+
+# Anadir tests no pide RED; quitarlos o aflojarlos si, o la etiqueta sin-red.
+foreach ($weak in @(
+  @{ Name = "Deleted"; Text = $null; Want = 1 },
+  @{ Name = "Weakened"; Text = "import { n } from './Foo'`nit('a', () => { expect(n).toBeDefined() })`n"; Want = 1 },
+  @{ Name = "Skipped"; Text = "import { n } from './Foo'`nit.skip('a', () => { expect(n).toBe(1) })`n"; Want = 1 },
+  @{ Name = "Extended"; Text = "import { n, m } from './Foo'`nit('a', () => { expect(n).toBe(1) })`nit('b', () => { expect(m).toBe(2) })`n"; Want = 0 })) {
+  $script:weakCase = $weak
+  Invoke-Case "Test-VerifyTestOnlyDiff$($weak.Name)" {
+    param($fxRef)
+    $fxRef.Value = New-Fixture "stryker" "src/domain/"
+    $repo = $fxRef.Value.Repo
+    Add-File $repo "src/domain/Foo.test.ts" "import { n } from './Foo'`nit('a', () => { expect(n).toBe(1) })`n"
+    Publish-Scaffold $fxRef.Value
+    if ($null -eq $script:weakCase.Text) {
+      Git-Quiet $repo @("rm", "-q", "--", "src/domain/Foo.test.ts")
+    } else {
+      Add-File $repo "src/domain/Foo.test.ts" $script:weakCase.Text
+    }
+    Commit-Msg $repo "cambia tests"
+    Write-FreshResult $repo
+    $run = Run-Gates $fxRef.Value "verify"
+    if ($run.Code -ne $script:weakCase.Want) { throw "verify salio $($run.Code) y se esperaba $($script:weakCase.Want). Salida: $($run.Output)" }
+    if ($script:weakCase.Want -eq 1 -and $run.Output -notmatch 'sin-red') { throw "no dice como autorizarlo. Salida: $($run.Output)" }
+  }
+}
+
 Invoke-Case "Test-MutationNoneSkipsMutationInFullCiAndVerify" {
   param($fxRef)
   $fxRef.Value = New-Fixture "none" ""
@@ -838,7 +831,6 @@ Invoke-Case "Test-MutationNoneSkipsMutationInFullCiAndVerify" {
   Set-CopiedCommand $repo '$DomainPaths = @("src/domain/")' '$DomainPaths = @()'
   Publish-Scaffold $fxRef.Value
   New-FeatureCommit $fxRef.Value
-  Write-RedLog $repo @("src/domain/Foo.test.ts")
   $full = Run-Gates $fxRef.Value "full"
   if ($full.Code -ne 0) { throw "full fallo con MutationTool=none. Salida: $($full.Output)" }
   if (Get-MutationCmd $full.Output) { throw "full corrio mutacion con MutationTool=none: $($full.Output)" }
@@ -876,7 +868,6 @@ Invoke-Case "Test-PitAllowsEmptyIncrementalArg" {
   Set-CopiedCommand $repo '$PitIncrementalArg = "-PpitIncremental=true"' '$PitIncrementalArg = ""'
   Publish-Scaffold $fxRef.Value
   New-FeatureCommit $fxRef.Value
-  Write-RedLog $repo @("src/domain/Foo.test.ts")
   $full = Run-Gates $fxRef.Value "full"
   if ($full.Code -ne 0) { throw "full fallo con PitIncrementalArg vacio. Salida: $($full.Output)" }
   $cmd = Get-MutationCmd $full.Output

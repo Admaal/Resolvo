@@ -44,12 +44,12 @@ Cada principio tiene una comprobación mecánica. Un principio sin comprobación
 ## Valla
 
 1. **Pureza de dominio:** los dos tests de ArchUnit de arriba. Falla en el gate, no en la review.
-2. **TDD:** un test en rojo antes de la producción. `gates.ps1 fast` anota la línea `RED` en `.valla/red.log` (versionado con `merge=union`). En PRs, `gates.ps1 verify` exige esa evidencia y en CI reproduce el RED (salvo rutas exentas, etiqueta `sin-red` o PRs de `dependabot[bot]`).
+2. **TDD:** un test en rojo antes de la producción. En cada PR, `gates.ps1 verify` reproduce el RED en CI: vuelve la producción del diff a la base y exige que sus tests fallen (salvo rutas exentas, etiqueta `sin-red` o PRs de `dependabot[bot]`).
 3. **Mutation testing** solo de `domain` y `application`, umbral 80 %, `failWhenNoMutations` activo: `backend\gradlew.bat -p backend pitest`. Como PIT 1.30+ no incluye historial incremental gratuito, `$MutationInFull = $false` en `scripts/gates.config.ps1`: `full` (`stop`) omite la mutación y `ci` la corre completa.
 4. **Hooks** (PowerShell, `$ErrorActionPreference = "Continue"`): la lógica común vive en `.valla/hooks/` y el adaptador de Antigravity en `.agents/` (versionados). `.cursor/`, `.claude/` y `CLAUDE.md` quedan locales y sin versionar.
    - `postToolUse` (`write_file`/`edit_file`): `scripts/gates.ps1 fast <ruta>`, que elige los tests por ruta. Techo: 30 s. Las rutas `infrastructure/` van con `-Pfast` (sin Docker); las de `frontend/` lanzan `npm test`.
-   - `stop`: si hay cambios, `scripts/gates.ps1 full` (sin PIT), con candado en `.valla/hooks/gauntlet.lock`. Techo: 300 s.
-   - `beforeShellExecution` / `PreToolUse`: `guard-shell.ps1` bloquea comandos destructivos y escrituras manuales a `.valla/red.log`, y guarda checkpoints en `refs/valla/checkpoints/*`.
+   - `stop`: si hay cambios o un commit sin comprobar, `scripts/gates.ps1 full` (sin PIT), con candado en `.valla/hooks/gauntlet.lock`. Techo: 300 s.
+   - El guard que bloquea comandos destructivos es global, de la instalación de `admaal-kit` en cada equipo: el repo no lo lleva.
    - Duración de cada gate en `.valla/hooks/gate-timings.log` (ignorado).
 5. **CI** ([ci.yml](.github/workflows/ci.yml)): `scripts/gates.ps1 ci` (con caché de Gradle) + `scripts/gates.ps1 verify` en PRs y, en paralelo, Vitest, `scripts/gates.tests.ps1` en pwsh sobre Linux y el E2E ([e2e.yml](.github/workflows/e2e.yml)). El job agregador `Gate obligatorio` exige los cuatro (enmienda de ADR-0010). Permisos `contents: read`, actions fijadas por SHA y [dependabot.yml](.github/dependabot.yml) cada lunes.
 6. **Rama `main`:** el repo es público (`github.com/Admaal/Resolvo`) y tiene un ruleset que exige `Gate obligatorio` y prohíbe force push y borrado, sin bypass. Los cambios llegan por rama y PR (`gh pr create`, `gh pr merge --merge`).

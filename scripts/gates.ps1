@@ -20,12 +20,14 @@ if (-not (Test-Path $configPath)) {
 . $configPath
 if (-not (Get-Variable -Name MutationInFull -ErrorAction SilentlyContinue)) { $MutationInFull = $true }
 if (-not (Get-Variable -Name RedExemptPatterns -ErrorAction SilentlyContinue)) { $RedExemptPatterns = @() }
+# Una comprobacion en los stacks habituales (JS, JVM, Python, Dart, Go, PHP, C#, Rust).
+if (-not (Get-Variable -Name AssertPattern -ErrorAction SilentlyContinue)) {
+  $AssertPattern = '\b(XCT)?[aA]ssert\w*\s*[(.<{!]|^\s*assert\w*\s|[eE]xpect\w*\s*[(.<{]|\bverify\w*\s*[(.{]|\bshould(Be|Not|Have|Throw|Equal|Contain|Match)|\.[sS]hould\b|\bShould\s+-|\brequire\.[A-Z]|\bt\.(Error|Fatal|Fail|is|true|false|deepEqual|equal|same|throws)\w*\s*\(|\bfail\w*\s*\(|@ArchTest'
+}
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 Set-Location $repoRoot
 $timingLog = Join-Path (Join-Path (Join-Path $repoRoot ".valla") "hooks") "gate-timings.log"
-# Evidencia del RED. Se versiona para que el verificador la vea en otra maquina o en el PR.
-$redLog = Join-Path (Join-Path $repoRoot ".valla") "red.log"
 $timingDir = Split-Path $timingLog
 if (-not (Test-Path $timingDir)) {
   New-Item -ItemType Directory -Path $timingDir -Force | Out-Null
@@ -59,11 +61,6 @@ function Test-HasTodoMarker([string]$value) {
 
 function Test-IsTestFile([string]$relative) {
   return $relative -match $TestFilePattern
-}
-
-function Add-RedLine([string]$route, $code) {
-  $stamp = Get-Date -Format "yyyy-MM-ddTHH:mm:ss"
-  Add-Content -Path $redLog -Value "$stamp fast $script:headSha RED $route exit=$code" -Encoding utf8 -ErrorAction SilentlyContinue
 }
 
 # -Expected: un fallo es el resultado buscado (la repeticion del RED); no marca el gate.
@@ -204,8 +201,8 @@ function Write-GateResult {
   Add-Content -Path $timingLog -Value "$stamp $Mode $script:headSha RESULT 0 ms exit=$resultExit" -Encoding utf8 -ErrorAction SilentlyContinue
 }
 
-# -Replay: solo las pasadas de test, con nombre replay-*, sin lint, sin lineas RED
-# y sin marcar el gate si fallan. Devuelve si alguna pasada fallo.
+# -Replay: solo las pasadas de test, con nombre replay-*, sin lint y sin marcar el
+# gate si fallan. Devuelve si alguna pasada fallo.
 function Invoke-Fast([string[]]$routeArgs, [switch]$Replay) {
   $anyFailed = $false
   $prefixName = if ($Replay) { "replay-" } else { "" }
@@ -231,29 +228,11 @@ function Invoke-Fast([string[]]$routeArgs, [switch]$Replay) {
     if ($matched.Contains($k)) {
       $prefix = [string]$FastRoutes[$k].Prefix
       $code = Invoke-Gate "${prefixName}test[$prefix]" ([string]$FastRoutes[$k].Command) -Expected:$Replay
-      if ($null -ne $code -and $code -ne 0) {
-        $anyFailed = $true
-        if ($Replay) { continue }
-        foreach ($relative in $routes) {
-          if ($relative.StartsWith($prefix) -and (Test-IsTestFile $relative)) {
-            Add-RedLine $relative $code
-          }
-        }
-      }
+      if ($null -ne $code -and $code -ne 0) { $anyFailed = $true }
     }
   }
   if ($needDefault) {
     $code = Invoke-Gate "${prefixName}test" $FastTestCommand -Expected:$Replay
-    if ($null -ne $code -and $code -ne 0 -and -not $Replay) {
-      foreach ($relative in $routes) {
-        $hit = $false
-        for ($k = 0; $k -lt $FastRoutes.Count; $k++) {
-          $prefix = [string]$FastRoutes[$k].Prefix
-          if (-not (Test-Todo $prefix) -and $relative.StartsWith($prefix)) { $hit = $true; break }
-        }
-        if (-not $hit -and (Test-IsTestFile $relative)) { Add-RedLine $relative $code }
-      }
-    }
     if ($null -ne $code -and $code -ne 0) { $anyFailed = $true }
   }
   return $anyFailed
@@ -317,24 +296,46 @@ function Test-IsRedExemptPath([string]$relative) {
   return $false
 }
 
-# Rutas con una linea RED que red.log tiene ahora y no tenia en la base.
-function Get-AddedRedRoutes([string]$base) {
-  $now = @()
-  if (Test-Path $redLog) { $now = @(Get-Content -Path $redLog -Encoding utf8 -ErrorAction SilentlyContinue) }
-  # Un proyecto migrado desde .cursor/ tiene la red.log de la base en la ruta antigua.
-  $before = @(& git show "${base}:.valla/red.log" 2>$null)
-  if ($LASTEXITCODE -ne 0) { $before = @(& git show "${base}:.cursor/red.log" 2>$null) }
-  if ($LASTEXITCODE -ne 0) { $before = @() }
-  $seen = New-Object System.Collections.Generic.HashSet[string]
-  foreach ($line in $before) { [void]$seen.Add(([string]$line).Trim()) }
-  $routes = @()
-  foreach ($line in $now) {
-    $text = ([string]$line).Trim()
-    if (-not $text -or $seen.Contains($text)) { continue }
-    $m = [regex]::Match($text, '\sRED\s+(\S+)\s+exit=')
-    if ($m.Success) { $routes += $m.Groups[1].Value }
+# Un test sin comprobaciones tambien se pone en rojo si importa un modulo que aun no
+# existe: ese RED no demuestra nada. No cuentan los imports ni los comentarios. Solo se
+# miran ficheros con nombre de test: un helper dentro de test/ no lleva asserts.
+function Test-LacksAssertion([string]$relative) {
+  if (-not (Test-Path -LiteralPath (Join-Path $repoRoot $relative))) { return $false }
+  if ((Split-Path $relative -Leaf) -cnotmatch '[._](test|spec)\.|^test_|(Tests?|Spec|IT)\.\w+$' -and $relative -notmatch '(^|/)__tests__/') { return $false }
+  return -not (Test-HasAssertion $relative)
+}
+
+function Test-HasAssertion([string]$relative) {
+  $path = Join-Path $repoRoot $relative
+  if (-not (Test-Path -LiteralPath $path)) { return $false }
+  foreach ($line in @(Get-Content -LiteralPath $path -Encoding utf8 -ErrorAction SilentlyContinue)) {
+    if ($line -match '^\s*(import\b|from\b|//|/\*|\*|#)') { continue }
+    if ($line -cmatch $AssertPattern) { return $true }
   }
-  return $routes
+  return $false
+}
+
+# Tests del diff que pierden alguna linea: borrar, saltar o cambiar una comprobacion no es
+# lo mismo que anadir. No cuentan imports, comentarios, cierres ni cambios de sangrado.
+function Get-ReducedTests([string]$base) {
+  $from = ([string](& git merge-base $base HEAD 2>$null)).Trim()
+  if (-not $from) { $from = $base }
+  $reduced = New-Object System.Collections.Generic.List[string]
+  $file = ""
+  $header = $true
+  foreach ($line in @(& git -c core.quotepath=off diff -w -U0 -M --no-color --no-ext-diff $from 2>$null)) {
+    $text = [string]$line
+    if ($text.StartsWith("diff --git ")) { $header = $true; $file = ""; continue }
+    if ($text.StartsWith("@@")) { $header = $false; continue }
+    if ($header) {
+      if ($text.StartsWith("--- a/")) { $file = $text.Substring(6).TrimEnd() }
+      continue
+    }
+    if (-not $file -or -not $text.StartsWith("-") -or -not (Test-IsTestFile $file)) { continue }
+    if ($text.Substring(1) -match '^\W*$|^\s*(import\b|from\b|//|/\*|\*|#)') { continue }
+    if (-not $reduced.Contains($file)) { $reduced.Add($file) }
+  }
+  return @($reduced)
 }
 
 # El full vale si hay un RESULT exit=0 del HEAD actual y ningun fichero del diff es posterior.
@@ -411,22 +412,35 @@ function Invoke-Verify {
     $script:failed = $true
     $log.Add("FALLO verify: quedan TODO en scripts/gates.config.ps1: $($todo -join ', ')")
   }
-  $files = @(Get-ChangedFiles | ForEach-Object { ([string]$_).Replace("\", "/") } | Where-Object { $_ -ne ".valla/red.log" -and $_ -ne ".cursor/red.log" } | Select-Object -Unique)
+  $files = @(Get-ChangedFiles | ForEach-Object { ([string]$_).Replace("\", "/") } | Select-Object -Unique)
   $code = @($files | Where-Object { -not (Test-IsDocPath $_) -and -not (Test-IsVallaPath $_) })
   $diffTests = @($code | Where-Object { Test-IsTestFile $_ })
   $redRequired = @($code | Where-Object { (Test-IsTestFile $_) -or -not (Test-IsRedExemptPath $_) })
+  $onlyTests = $diffTests.Count -gt 0 -and $diffTests.Count -eq $code.Count
+  $reduced = @()
+  if ($onlyTests) { $reduced = @(Get-ReducedTests $base) }
   $skipRed = ($env:VALLA_SKIP_RED -eq "1") -or ($env:VALLA_SKIP_RED -eq "true")
   if ($skipRed) {
     $log.Add("OK verify: RED omitido por VALLA_SKIP_RED (etiqueta de PR)")
   } elseif ($redRequired.Count -eq 0) {
     $log.Add("OK verify: el diff contra $base solo toca documentacion, la valla o rutas exentas; el RED no aplica")
+  } elseif ($onlyTests -and $reduced.Count -eq 0) {
+    $log.Add("OK verify: el diff solo anade tests; no hay produccion que un RED pueda demostrar")
+  } elseif ($onlyTests) {
+    $script:failed = $true
+    $log.Add("FALLO verify: el diff quita o cambia lineas de tests sin tocar produccion: $($reduced -join ', '). Si es a proposito, pon la etiqueta sin-red en el PR")
   } else {
-    $red = @(Get-AddedRedRoutes $base | Where-Object { $diffTests -contains $_ })
-    if ($red.Count -eq 0) {
+    # Ni un test borrado ni un helper o un fixture sin comprobaciones demuestran nada.
+    $proving = @($diffTests | Where-Object { Test-HasAssertion $_ })
+    $empty = @($diffTests | Where-Object { Test-LacksAssertion $_ })
+    if ($empty.Count -gt 0) {
       $script:failed = $true
-      $log.Add("FALLO verify: el diff contra $base no anade a .valla/red.log ninguna linea RED de un test del diff (tests del diff: $(if ($diffTests.Count) { $diffTests -join ', ' } else { 'ninguno' }))")
+      $log.Add("FALLO verify: tests sin comprobaciones, su RED no demuestra nada: $($empty -join ', ') (si usas otra forma de comprobar, define `$AssertPattern en gates.config.ps1)")
+    } elseif ($proving.Count -eq 0) {
+      $script:failed = $true
+      $log.Add("FALLO verify: el diff contra $base cambia codigo y no trae ningun test con comprobaciones. Si es un refactor puro, pon la etiqueta sin-red en el PR; si usas otra forma de comprobar, define `$AssertPattern en gates.config.ps1")
     } else {
-      $log.Add("OK verify: RED observado de $($red -join ', ')")
+      $log.Add("OK verify: el cambio trae sus tests ($($proving -join ', ')); el RED lo repite el CI")
     }
   }
   if ($env:GITHUB_ACTIONS -eq "true") {

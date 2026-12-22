@@ -1,10 +1,10 @@
 # Adaptador de hooks de Antigravity CLI (agy) a los scripts de la valla (.valla/hooks/*.ps1).
 # Traduce la entrada de agy al formato que esperan esos scripts y su salida al
 # formato de agy. Los scripts de la valla no se tocan: son la unica fuente.
-#   -Event guard  PreToolUse (run_command, write_file/edit_file) -> guard-shell.ps1
+#   -Event guard  PreToolUse (run_command)                      -> guard-shell.ps1
 #   -Event post   PostToolUse (write_file/edit_file)            -> post-tool-use.ps1
 #   -Event stop   Stop                                          -> stop.ps1 (como mucho 3 vueltas, igual que en Cursor)
-# -Script cambia el script de destino (la instalacion global usa ~/.gemini/config/hooks/admaal-kit/guard-shell.ps1).
+# -Script cambia el script de destino. En guard es obligatorio: solo lo lanza la instalacion global.
 # Falla en abierto: si la entrada no se entiende, no bloquea nada.
 param(
   [Parameter(Mandatory = $true)][ValidateSet("guard", "post", "stop")][string]$Event,
@@ -55,6 +55,18 @@ function Invoke-Valla([string]$path, [string]$json, [string]$cwd) {
   try { return ($line | ConvertFrom-Json) } catch { return $null }
 }
 
+# guard-shell.ps1 corre en este proceso: arrancar otro PowerShell duplicaba la espera
+# de cada comando. Si falla, no bloquea nada.
+function Invoke-Guard([string]$path, [string]$json) {
+  $writer = New-Object System.IO.StringWriter
+  $original = [Console]::Out
+  [Console]::SetOut($writer)
+  try { & $path -InputJson $json | Out-Null } catch { return $null } finally { [Console]::SetOut($original) }
+  $line = @($writer.ToString() -split "`r?`n" | Where-Object { $_.Trim().StartsWith("{") }) | Select-Object -Last 1
+  if (-not $line) { return $null }
+  try { return ($line | ConvertFrom-Json) } catch { return $null }
+}
+
 $inputJson = [Console]::In.ReadToEnd()
 if ($inputJson -and $inputJson.Length -gt 0 -and $inputJson[0] -eq [char]0xFEFF) {
   $inputJson = $inputJson.Substring(1)
@@ -69,8 +81,9 @@ if (-not $cwd -or -not (Test-Path -LiteralPath $cwd)) { $cwd = (Get-Location).Pa
 $root = [string](@(Get-Prop $payload "workspacePaths") | Select-Object -First 1)
 if (-not $root -or -not (Test-Path -LiteralPath $root)) { $root = $cwd }
 
+if ($Event -eq "guard" -and -not $Script) { exit 0 }
 if (-not $Script) {
-  $name = @{ guard = "guard-shell.ps1"; post = "post-tool-use.ps1"; stop = "stop.ps1" }[$Event]
+  $name = @{ post = "post-tool-use.ps1"; stop = "stop.ps1" }[$Event]
   $Script = Join-Path (Join-Path (Join-Path $root ".valla") "hooks") $name
 }
 if (-not (Test-Path -LiteralPath $Script)) { exit 0 }
@@ -80,15 +93,9 @@ $toolArgs = Get-Prop $toolCall "args"
 
 switch ($Event) {
   "guard" {
-    # write_file/edit_file directos sobre la evidencia del RED: solo la escribe gates.ps1.
-    $target = [string](Get-Prop $toolArgs "Path")
-    if ($target -and ($target -replace '\\', '/') -match '(?i)(^|/)\.valla/red\.log$') {
-      Emit @{ decision = "deny"; reason = "La valla ha bloqueado editar .valla/red.log: solo lo escribe gates.ps1 fast cuando un test falla. No lo reintentes." }
-      exit 0
-    }
     $command = [string](Get-Prop $toolArgs "CommandLine")
     if (-not $command) { exit 0 }
-    $result = Invoke-Valla $Script (@{ command = $command; cwd = $cwd } | ConvertTo-Json -Compress) $root
+    $result = Invoke-Guard $Script (@{ command = $command; cwd = $cwd } | ConvertTo-Json -Compress)
     if ($result -and [string](Get-Prop $result "permission") -eq "deny") {
       $reason = [string](Get-Prop $result "agent_message")
       if (-not $reason) { $reason = [string](Get-Prop $result "user_message") }
