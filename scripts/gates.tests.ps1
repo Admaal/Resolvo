@@ -876,5 +876,24 @@ Invoke-Case "Test-PitAllowsEmptyIncrementalArg" {
   if ($verify.Code -ne 0) { throw "verify marco PitIncrementalArg vacio como TODO. Salida: $($verify.Output)" }
 }
 
+# El primer comando de Gradle deja un daemon vivo. Si hereda la salida del gate, el hook
+# no termina hasta que el daemon muere.
+if ($onWindows) {
+  Invoke-Case "Test-GateDoesNotWaitForBackgroundProcess" {
+    param($fxRef)
+    $fxRef.Value = New-Fixture "none" ""
+    $repo = $fxRef.Value.Repo
+    $daemon = Join-Path $repo "record-daemon.cmd"
+    [System.IO.File]::WriteAllText($daemon, "@echo off`r`nstart /b ping -n 25 127.0.0.1 >nul`r`necho desde-el-gate`r`nexit /b 3`r`n")
+    Set-CopiedCommand $repo ('$LintCommand = "' + $okCmd + '"') ('$LintCommand = "call ' + $daemon.Replace('\', '/') + '"')
+    $sw = [Diagnostics.Stopwatch]::StartNew()
+    $result = Run-Gates $fxRef.Value "fast"
+    $sw.Stop()
+    if ($sw.Elapsed.TotalSeconds -gt 15) { throw "el gate espero al proceso de fondo: $($sw.Elapsed.TotalSeconds) s" }
+    if ($result.Code -ne 1 -or $result.Output -notmatch 'exit 3') { throw "no conserva el codigo del comando. Salida: $($result.Output)" }
+    if ($result.Output -notmatch 'desde-el-gate') { throw "no conserva la salida del comando. Salida: $($result.Output)" }
+  }
+}
+
 if ($script:failed -gt 0) { exit 1 }
 exit 0

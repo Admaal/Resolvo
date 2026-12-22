@@ -77,13 +77,23 @@ function Invoke-Gate([string]$name, [string]$command, [switch]$Expected) {
   if ($script:onWindows) {
     $cmdFile = [System.IO.Path]::ChangeExtension($outFile, ".cmd")
     [System.IO.File]::WriteAllText($cmdFile, "@echo off`r`n$command`r`n", $utf8)
-    & cmd /c "`"$cmdFile`" > `"$outFile`" 2>&1"
+    # ShellExecute no hereda la salida de este proceso. Con `& cmd`, un daemon que arranque el
+    # comando (Gradle) se la queda abierta y el hook no termina hasta que el daemon muere.
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = "cmd.exe"
+    $psi.Arguments = "/d /s /c `"`"$cmdFile`" > `"$outFile`" 2>&1`""
+    $psi.WorkingDirectory = $repoRoot
+    $psi.UseShellExecute = $true
+    $psi.WindowStyle = [System.Diagnostics.ProcessWindowStyle]::Hidden
+    $proc = [System.Diagnostics.Process]::Start($psi)
+    $proc.WaitForExit()
+    $code = $proc.ExitCode
   } else {
     $cmdFile = [System.IO.Path]::ChangeExtension($outFile, ".sh")
     [System.IO.File]::WriteAllText($cmdFile, "$command`n", $utf8)
     & bash $cmdFile > $outFile 2>&1
+    $code = $LASTEXITCODE
   }
-  $code = $LASTEXITCODE
   if ($null -eq $code) { $code = 1 }
   $sw.Stop()
   $ms = $sw.ElapsedMilliseconds
