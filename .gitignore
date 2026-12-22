@@ -3,7 +3,7 @@
 .claude/
 CLAUDE.md
 
-# Valla (temporales locales; .valla/red.log sí se versiona)
+# Valla (temporales locales)
 .valla/hooks/gauntlet.lock
 .valla/hooks/gate-timings.log
 
