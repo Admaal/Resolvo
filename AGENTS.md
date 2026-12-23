@@ -23,7 +23,7 @@ Antes de tocar nada:
 
 ## Stack
 
-- Java 21 LTS con Spring Boot 4.2.0 y Spring AI 2.1.0 (ADR-0001, ADR-0014). Gradle wrapper 9.9.3 en `backend/`, un único módulo, paquete base `com.admaal.resolvo`.
+- Java 21 LTS con Spring Boot 4.2.0 y Spring AI 2.1.0 (ADR-0001, ADR-0014). Gradle wrapper 9.9.4 en `backend/`, un único módulo, paquete base `com.admaal.resolvo`.
 - Tests: `backend\gradlew.bat -p backend test` (JUnit 5 + AssertJ + ArchUnit). El tag `full` marca lo que arranca Spring o Docker y queda fuera del bucle rápido.
 - Dominio: `backend/src/main/java/com/admaal/resolvo/domain/` (sin Spring, sin JPA, sin Spring AI).
 - Casos de uso: `backend/src/main/java/com/admaal/resolvo/application/` (solo `domain` y sus puertos).
@@ -44,7 +44,7 @@ Cada principio tiene una comprobación mecánica. Un principio sin comprobación
 ## Valla
 
 1. **Pureza de dominio:** los dos tests de ArchUnit de arriba. Falla en el gate, no en la review.
-2. **TDD:** un test en rojo antes de la producción. En cada PR, `gates.ps1 verify` reproduce el RED en CI: vuelve la producción del diff a la base y exige que sus tests fallen (salvo rutas exentas, etiqueta `sin-red` o PRs de `dependabot[bot]`).
+2. **TDD:** test primero en dominio, dinero, permisos y bugs; en interfaz e integraciones puede ir después, en el mismo PR. El test siempre tiene que fallar sin el código nuevo. En cada PR, `gates.ps1 verify` reproduce el RED en CI: vuelve la producción del diff a la base y exige que sus tests fallen (salvo rutas exentas, etiqueta `sin-red` o PRs de `dependabot[bot]`).
 3. **Mutation testing** solo de `domain` y `application`, umbral 80 %, `failWhenNoMutations` activo: `backend\gradlew.bat -p backend pitest`. Como PIT 1.30+ no incluye historial incremental gratuito, `$MutationInFull = $false` en `scripts/gates.config.ps1`: `full` (`stop`) omite la mutación y `ci` la corre completa.
 4. **Hooks** (PowerShell, `$ErrorActionPreference = "Continue"`): la lógica común vive en `.valla/hooks/` y el adaptador de Antigravity en `.agents/` (versionados). `.cursor/`, `.claude/` y `CLAUDE.md` quedan locales y sin versionar.
    - `postToolUse` (`write_file`/`edit_file`): `scripts/gates.ps1 fast <ruta>`, que elige los tests por ruta. Techo: 30 s. Las rutas `infrastructure/` van con `-Pfast` (sin Docker); las de `frontend/` lanzan `npm test`.
