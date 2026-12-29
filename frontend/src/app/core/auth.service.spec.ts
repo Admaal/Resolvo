@@ -182,4 +182,24 @@ describe('AuthService', () => {
       globalThis.fetch = fetchOriginal;
     }
   });
+
+  it('salir limpia la sesión y no falla si la red cae al cerrar sesión', async () => {
+    const cuerpo = btoa(JSON.stringify({ rol: 'AGENTE', sub: 'usuario-4' }));
+    const fetchOriginal = globalThis.fetch;
+    globalThis.fetch = (url: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === 'DELETE') return Promise.reject(new TypeError('red'));
+      return Promise.resolve(new Response(JSON.stringify({ access: `aaa.${cuerpo}.zzz` }), { status: 200 }));
+    };
+    try {
+      const servicio = TestBed.inject(AuthService);
+      await servicio.entrar('agente@acme.test', 'demo-resolvo');
+
+      await expect(servicio.salir()).resolves.toBeUndefined();
+      expect(servicio.token()).toBeNull();
+      expect(servicio.rol()).toBeNull();
+      expect(servicio.usuarioId()).toBeNull();
+    } finally {
+      globalThis.fetch = fetchOriginal;
+    }
+  });
 });

@@ -26,7 +26,9 @@ public class CatalogoControlador {
   @GetMapping("/api/usuarios")
   List<UsuarioRespuesta> usuarios() {
     Actor actor = Actor.actual();
-    return aplicacion.usuariosDe(actor.organizacionId()).stream().map(UsuarioRespuesta::de).toList();
+    return aplicacion.usuariosDe(actor.organizacionId(), actor.rol()).stream()
+        .map(UsuarioRespuesta::de)
+        .toList();
   }
 
   public record CategoriaRespuesta(UUID id, String nombre) {

@@ -119,6 +119,47 @@ class TicketHttpTest {
   }
 
   @Test
+  void clienteRecibe403AlListarUsuariosYElEquipoLosVe() throws Exception {
+    String cliente = token("cliente@acme.test");
+    String agente = token("agente@acme.test");
+    String admin = token("admin@acme.test");
+
+    mvc.perform(get("/api/usuarios").header("Authorization", "Bearer " + cliente))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.error").value("prohibido"));
+
+    mvc.perform(get("/api/usuarios").header("Authorization", "Bearer " + agente))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].email").exists());
+
+    mvc.perform(get("/api/usuarios").header("Authorization", "Bearer " + admin))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].email").exists());
+  }
+
+  @Test
+  void asignarDevuelveLosComentariosDelTicket() throws Exception {
+    String cliente = token("cliente@acme.test");
+    String agente = token("agente@acme.test");
+    String ticket = crear(cliente, "MEDIA", "Asignacion con historial");
+
+    mvc.perform(
+            post("/api/tickets/" + ticket + "/comentarios")
+                .header("Authorization", "Bearer " + cliente)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"cuerpo\":\"primer mensaje\",\"interno\":false}"))
+        .andExpect(status().isOk());
+
+    mvc.perform(
+            post("/api/tickets/" + ticket + "/asignacion")
+                .header("Authorization", "Bearer " + agente)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"asignadoId\":\"22222222-2222-2222-2222-222222222222\"}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.comentarios[0].cuerpo").value("primer mensaje"));
+  }
+
+  @Test
   void unComentarioSinInternoEsPublico() throws Exception {
     String cliente = token("cliente@acme.test");
     String ticket = crear(cliente, "MEDIA", "Sin el campo interno");

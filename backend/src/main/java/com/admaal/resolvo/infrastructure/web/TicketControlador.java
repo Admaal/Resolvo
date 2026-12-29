@@ -12,7 +12,6 @@ import com.admaal.resolvo.domain.Prioridad;
 import com.admaal.resolvo.domain.Ticket;
 import com.admaal.resolvo.domain.TicketId;
 import com.admaal.resolvo.domain.UsuarioId;
-import com.admaal.resolvo.infrastructure.AplicacionDeConocimiento;
 import com.admaal.resolvo.infrastructure.AplicacionDeResolvo;
 import java.time.Instant;
 import java.util.List;
@@ -31,11 +30,9 @@ import org.springframework.web.bind.annotation.RestController;
 public class TicketControlador {
 
   private final AplicacionDeResolvo aplicacion;
-  private final AplicacionDeConocimiento conocimiento;
 
-  public TicketControlador(AplicacionDeResolvo aplicacion, AplicacionDeConocimiento conocimiento) {
+  public TicketControlador(AplicacionDeResolvo aplicacion) {
     this.aplicacion = aplicacion;
-    this.conocimiento = conocimiento;
   }
 
   @PostMapping
@@ -92,8 +89,7 @@ public class TicketControlador {
                 actor.id(),
                 actor.rol())
             : aplicacion.consultarPorCodigo(actor.organizacionId(), referencia, actor.id(), actor.rol());
-    return TicketRespuesta.de(
-        ticket, aplicacion.comentarios(actor.organizacionId(), ticket.id(), actor.id(), actor.rol()));
+    return TicketRespuesta.de(ticket, ticket.visiblesPara(actor.rol()));
   }
 
   private static boolean esUuid(String referencia) {
@@ -111,8 +107,7 @@ public class TicketControlador {
     Ticket ticket =
         aplicacion.transicionar(
             actor.organizacionId(), new TicketId(id), cuerpo.estado(), actor.id(), actor.rol());
-    return TicketRespuesta.de(
-        ticket, aplicacion.comentarios(actor.organizacionId(), ticket.id(), actor.id(), actor.rol()));
+    return TicketRespuesta.de(ticket, ticket.visiblesPara(actor.rol()));
   }
 
   @PostMapping("/{id}/asignacion")
@@ -125,7 +120,7 @@ public class TicketControlador {
             cuerpo.asignadoId() == null ? null : new UsuarioId(cuerpo.asignadoId()),
             actor.id(),
             actor.rol());
-    return TicketRespuesta.de(ticket, List.of());
+    return TicketRespuesta.de(ticket, ticket.visiblesPara(actor.rol()));
   }
 
   @PostMapping("/{id}/comentarios")

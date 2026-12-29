@@ -30,6 +30,7 @@ import com.admaal.resolvo.domain.CredencialesInvalidas;
 import com.admaal.resolvo.domain.EstadoTicket;
 import com.admaal.resolvo.domain.MotivoModeracion;
 import com.admaal.resolvo.domain.OrganizacionId;
+import com.admaal.resolvo.domain.Prohibido;
 import com.admaal.resolvo.domain.Rol;
 import com.admaal.resolvo.domain.Ticket;
 import com.admaal.resolvo.domain.TicketId;
@@ -190,7 +191,10 @@ public class AplicacionDeResolvo {
   }
 
   @Transactional(readOnly = true)
-  public List<Usuario> usuariosDe(OrganizacionId organizacionId) {
+  public List<Usuario> usuariosDe(OrganizacionId organizacionId, Rol rol) {
+    if (rol == Rol.CLIENTE) {
+      throw new Prohibido();
+    }
     return usuarioJpa.findByOrganizacionId(organizacionId.valor()).stream().map(Mapeo::usuario).toList();
   }
 }

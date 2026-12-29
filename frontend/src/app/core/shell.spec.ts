@@ -137,4 +137,31 @@ describe('Shell', () => {
 
     expect((fixture.nativeElement as HTMLElement).querySelector('.rol')?.textContent?.trim()).toBe('Agente');
   });
+
+  it('salir limpia los tickets en caché y navega a inicio', async () => {
+    const limpiar = vi.fn();
+    const salir = vi.fn().mockResolvedValue(undefined);
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [Shell],
+      providers: [
+        provideRouter([
+          { path: '', component: Vacio },
+          { path: 'tickets', component: Vacio },
+        ]),
+        { provide: AuthService, useValue: { salir, rol: () => 'AGENTE', usuarioId: () => 'u1' } },
+        { provide: TicketsStore, useValue: { contadores: signal(CONTADORES), cargar: vi.fn(), limpiar } },
+      ],
+    });
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/tickets');
+    const fixture = TestBed.createComponent(Shell);
+    fixture.detectChanges();
+
+    await fixture.componentInstance.salir();
+
+    expect(limpiar).toHaveBeenCalledTimes(1);
+    expect(salir).toHaveBeenCalledTimes(1);
+    expect(router.url).toBe('/');
+  });
 });
