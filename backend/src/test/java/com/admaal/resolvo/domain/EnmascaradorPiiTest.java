@@ -127,4 +127,20 @@ class EnmascaradorPiiTest {
     assertThat(EnmascaradorPii.enmascarar("iban es91 2100 0418 4502 0005 1332 fin"))
         .isEqualTo("iban [IBAN] fin");
   }
+
+  @Test
+  void enmascaraIbanConGuionesYDniConPuntos() {
+    assertThat(EnmascaradorPii.enmascarar("IBAN ES91-2100-0418-4502-0005-1332 y DNI 12.345.678-Z"))
+        .isEqualTo("IBAN [IBAN] y DNI [DNI]");
+    assertThat(EnmascaradorPii.enmascarar("Ref 12.345.678-A")).isEqualTo("Ref 12.345.678-A");
+  }
+
+  @Test
+  void unaCadenaLargaSinArrobaNoBloqueaElEnmascarado() {
+    String larga = "a".repeat(20_000) + " fin";
+    long inicio = System.nanoTime();
+
+    assertThat(EnmascaradorPii.enmascarar(larga)).isEqualTo(larga);
+    assertThat(System.nanoTime() - inicio).isLessThan(java.time.Duration.ofMillis(200).toNanos());
+  }
 }

@@ -57,7 +57,11 @@ export class AuthService {
 
   async salir(): Promise<void> {
     this.expirar();
-    await fetch('/api/sesion', { method: 'DELETE', credentials: 'include' });
+    try {
+      await fetch('/api/sesion', { method: 'DELETE', credentials: 'include' });
+    } catch {
+      // La sesión local ya está limpia; un fallo de red no bloquea la salida.
+    }
   }
 
   /** Olvida la sesión en local, sin avisar a la API: sirve cuando la cookie de refresco ya no vale. */

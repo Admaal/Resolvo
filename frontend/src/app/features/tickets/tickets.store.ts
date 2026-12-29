@@ -1,4 +1,4 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { AuthService } from '../../core/auth.service';
 import { nivelSla } from './etiquetas';
 import { TicketResumen } from './ticket.model';
@@ -37,20 +37,42 @@ export class TicketsStore {
   readonly tickets = signal<TicketResumen[]>([]);
   readonly carga = signal<'cargando' | 'listo' | 'error'>('cargando');
   readonly contadores = computed(() => contarPorVista(this.tickets(), this.auth?.usuarioId() ?? null));
+  private generacion = 0;
+
+  constructor() {
+    if (this.auth) {
+      let previo = this.auth.usuarioId();
+      effect(() => {
+        const actual = this.auth!.usuarioId();
+        if (previo !== null && actual !== previo) {
+          this.limpiar();
+        }
+        previo = actual;
+      });
+    }
+  }
+
+  limpiar(): void {
+    this.generacion++;
+    this.tickets.set([]);
+    this.carga.set('cargando');
+  }
 
   async cargar(): Promise<void> {
+    const turno = ++this.generacion;
     try {
       // Los contadores y las vistas se calculan aquí, así que hacen falta todas las páginas.
       const todos: TicketResumen[] = [];
       for (let numero = 0; ; numero++) {
         const pagina = await this.api.listar({}, numero);
+        if (turno !== this.generacion) return;
         todos.push(...pagina.elementos);
         if (pagina.elementos.length === 0 || todos.length >= pagina.total) break;
       }
       this.tickets.set(todos);
       this.carga.set('listo');
     } catch {
-      this.carga.set('error');
+      if (turno === this.generacion) this.carga.set('error');
     }
   }
 }

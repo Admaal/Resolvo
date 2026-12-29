@@ -121,4 +121,13 @@ class TroceadorTest {
   void elTextoNuloNoDaFragmentos() {
     assertThat(Troceador.trocear(null)).isEmpty();
   }
+
+  @Test
+  void separaPalabrasPorSaltosDeLineaYTabuladoresEnTextosLargos() {
+    String lineaA = palabra('a', 450);
+    String lineaB = palabra('b', 450);
+    String texto = lineaA + "\n" + lineaB + "\tfin";
+
+    assertThat(Troceador.trocear(texto)).containsExactly(lineaA, lineaB + " fin");
+  }
 }

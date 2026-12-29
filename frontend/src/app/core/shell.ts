@@ -121,6 +121,7 @@ export class Shell {
   }
 
   async salir(): Promise<void> {
+    this.store.limpiar();
     await this.auth.salir();
     await this.router.navigateByUrl('/');
   }

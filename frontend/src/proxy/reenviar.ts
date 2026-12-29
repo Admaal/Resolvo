@@ -1,3 +1,19 @@
+const CABECERAS_ERROR = {
+  'x-content-type-options': 'nosniff',
+  'cache-control': 'no-store',
+};
+
+const CABECERAS_DESCARTADAS = [
+  'host',
+  'x-cliente-ip',
+  'x-resolvo-proxy',
+  'x-forwarded-for',
+  'x-forwarded-host',
+  'x-forwarded-proto',
+  'forwarded',
+  'x-real-ip',
+];
+
 /**
  * Reenvía una petición de /api del origen de Pages a la API (Render).
  * Así la SPA y la API comparten origen: no hay CORS y la cookie de refresh
@@ -10,21 +26,26 @@ export async function reenviar(
   secreto?: string,
 ): Promise<Response> {
   if (!apiOrigin) {
-    return Response.json({ error: 'api-origin-no-configurado' }, { status: 500 });
+    return Response.json({ error: 'api-origin-no-configurado' }, { status: 500, headers: CABECERAS_ERROR });
   }
 
   const origen = apiOrigin.replace(/\/+$/, '');
   const url = new URL(entrada.url);
+  const rutaValida =
+    (url.pathname === '/api' || url.pathname.startsWith('/api/')) && !/(\.\.|%2e|%2f|%5c)/i.test(url.pathname);
+  if (!rutaValida) {
+    return Response.json({ error: 'ruta-invalida' }, { status: 400, headers: CABECERAS_ERROR });
+  }
+
   const destino = `${origen}${url.pathname}${url.search}`;
 
   const headers = new Headers(entrada.headers);
-  headers.delete('host');
-
   // Entre zonas de Cloudflare, CF-Connecting-IP llega a la API como la IP del Worker, la misma para
   // todos. La IP real viaja en X-Cliente-Ip, firmada con un secreto que solo conocen este proxy y la
-  // API; lo que mande el navegador en esas dos cabeceras se descarta.
-  headers.delete('x-cliente-ip');
-  headers.delete('x-resolvo-proxy');
+  // API; lo que mande el navegador en esas cabeceras o en X-Forwarded-* se descarta.
+  for (const cabecera of CABECERAS_DESCARTADAS) {
+    headers.delete(cabecera);
+  }
   const ipDelCliente = entrada.headers.get('cf-connecting-ip');
   if (secreto && ipDelCliente) {
     headers.set('x-cliente-ip', ipDelCliente);
@@ -40,5 +61,9 @@ export async function reenviar(
     ...(conCuerpo ? { duplex: 'half' } : {}),
   } as RequestInit);
 
-  return fetchImpl(peticion);
+  try {
+    return await fetchImpl(peticion);
+  } catch {
+    return Response.json({ error: 'api-no-disponible' }, { status: 502, headers: CABECERAS_ERROR });
+  }
 }

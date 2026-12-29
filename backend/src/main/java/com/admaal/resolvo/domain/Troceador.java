@@ -52,7 +52,7 @@ public final class Troceador {
     if (texto == null || texto.isBlank()) {
       return resultado;
     }
-    for (String palabra : texto.trim().split("\s+")) {
+    for (String palabra : texto.strip().split("\\s+")) {
       for (int desde = 0; desde < palabra.length(); desde += TAMANO) {
         resultado.add(palabra.substring(desde, Math.min(palabra.length(), desde + TAMANO)));
       }

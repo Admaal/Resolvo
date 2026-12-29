@@ -146,4 +146,64 @@ describe('reenviar (proxy de /api hacia la API)', () => {
       expect(captura.peticion!.headers.has('x-resolvo-proxy')).toBe(false);
     });
   });
+
+  describe('endurecimiento del proxy', () => {
+    it('rechaza con 400 rutas fuera de /api o con traversal codificado', async () => {
+      const fetchEspia = vi.fn();
+      const rutas = [
+        'https://resolvo.pages.dev/admin',
+        'https://resolvo.pages.dev/api/%2e%2e/secreto',
+        'https://resolvo.pages.dev/api/tickets/..%2fadmin',
+        'https://resolvo.pages.dev/api/tickets/%5cadmin',
+      ];
+
+      for (const ruta of rutas) {
+        const salida = await reenviar(
+          new Request(ruta),
+          'https://api.onrender.com',
+          fetchEspia as unknown as typeof fetch,
+        );
+        expect(salida.status).toBe(400);
+        expect(await salida.json()).toEqual({ error: 'ruta-invalida' });
+      }
+      expect(fetchEspia).not.toHaveBeenCalled();
+    });
+
+    it('descarta cabeceras X-Forwarded-* y Forwarded enviadas por el cliente', async () => {
+      const captura: Captura = {};
+      const entrada = new Request('https://resolvo.pages.dev/api/tickets', {
+        headers: {
+          'x-forwarded-for': '1.2.3.4',
+          'x-forwarded-host': 'evil.example',
+          'x-forwarded-proto': 'http',
+          forwarded: 'for=1.2.3.4',
+          'x-real-ip': '1.2.3.4',
+        },
+      });
+
+      await reenviar(entrada, 'https://api.onrender.com', falsoFetch(captura, new Response('{}')));
+
+      const cabeceras = captura.peticion!.headers;
+      expect(cabeceras.has('x-forwarded-for')).toBe(false);
+      expect(cabeceras.has('x-forwarded-host')).toBe(false);
+      expect(cabeceras.has('x-forwarded-proto')).toBe(false);
+      expect(cabeceras.has('forwarded')).toBe(false);
+      expect(cabeceras.has('x-real-ip')).toBe(false);
+    });
+
+    it('devuelve 502 JSON con cabeceras defensivas si el origen no responde', async () => {
+      const fallo = (() => Promise.reject(new TypeError('red'))) as unknown as typeof fetch;
+
+      const salida = await reenviar(
+        new Request('https://resolvo.pages.dev/api/salud'),
+        'https://api.onrender.com',
+        fallo,
+      );
+
+      expect(salida.status).toBe(502);
+      expect(await salida.json()).toEqual({ error: 'api-no-disponible' });
+      expect(salida.headers.get('x-content-type-options')).toBe('nosniff');
+      expect(salida.headers.get('cache-control')).toBe('no-store');
+    });
+  });
 });

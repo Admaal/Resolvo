@@ -1,5 +1,7 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it, vi } from 'vitest';
+import { AuthService } from '../../core/auth.service';
 import { TicketResumen } from './ticket.model';
 import { TicketsService } from './tickets.service';
 import { TicketsStore, contarPorVista, filtrarPorVista } from './tickets.store';
@@ -120,5 +122,52 @@ describe('TicketsStore', () => {
     terminar({ elementos: [], pagina: 0, tamano: 50, total: 0 });
     await refresco;
     expect(store.tickets()).toEqual([]);
+  });
+
+  it('limpiar vacía los tickets, vuelve a cargando e invalida una carga en vuelo', async () => {
+    let terminar: (v: unknown) => void = () => undefined;
+    const listar = vi
+      .fn()
+      .mockResolvedValueOnce({ elementos: lista, pagina: 0, tamano: 50, total: 8 })
+      .mockReturnValueOnce(new Promise((r) => (terminar = r)));
+    const store = montar(listar);
+    await store.cargar();
+
+    const enVuelo = store.cargar();
+    store.limpiar();
+
+    expect(store.tickets()).toEqual([]);
+    expect(store.carga()).toBe('cargando');
+
+    terminar({ elementos: lista, pagina: 0, tamano: 50, total: 8 });
+    await enVuelo;
+
+    expect(store.tickets()).toEqual([]);
+    expect(store.carga()).toBe('cargando');
+  });
+
+  it('al pasar de usuario autenticado a null vacía los tickets y al iniciar sesión no cancela la carga', async () => {
+    const usuarioId = signal<string | null>(null);
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: AuthService, useValue: { usuarioId } },
+        { provide: TicketsService, useValue: { listar: () => Promise.resolve({ elementos: lista, pagina: 0, tamano: 50, total: 8 }) } },
+      ],
+    });
+    const store = TestBed.inject(TicketsStore);
+
+    usuarioId.set('agente-1');
+    const carga = store.cargar();
+    TestBed.tick();
+    await carga;
+
+    expect(store.carga()).toBe('listo');
+    expect(store.tickets()).toHaveLength(8);
+
+    usuarioId.set(null);
+    TestBed.tick();
+
+    expect(store.tickets()).toEqual([]);
+    expect(store.carga()).toBe('cargando');
   });
 });
